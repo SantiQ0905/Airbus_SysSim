@@ -33,6 +33,7 @@ AlertEdge AlertManager::set(int id, AlertLevel level, const std::string& text, b
     if (!prevShown && nowShown) {
         edge.became_active = true;
         a->acknowledged = false;
+        a->cleared = false;
     }
     if (prevShown && !nowShown) edge.became_inactive = true;
 
@@ -49,9 +50,6 @@ void AlertManager::clearLatched(int id) {
     }
 }
 
-void AlertManager::clearAllLatched() {
-    for (auto& a : alerts_) a.latched = false;
-}
 
 bool AlertManager::masterWarningOn() const {
     for (const auto& a : alerts_) {
@@ -70,17 +68,24 @@ bool AlertManager::masterCautionOn() const {
     return false;
 }
 
-void AlertManager::acknowledgeAllVisible() {
+void AlertManager::clearVisible() {
     for (auto& a : alerts_) {
         bool shown = (a.active || a.latched);
-        if (shown) a.acknowledged = true;
+        if (!shown || a.level == AlertLevel::MEMO) continue;
+        a.acknowledged = true;
+        if (a.active) a.cleared = true;
+        else a.latched = false;  // fault already gone: remove it
     }
+}
+
+void AlertManager::recallCleared() {
+    for (auto& a : alerts_) a.cleared = false;
 }
 
 std::vector<const Alert*> AlertManager::getShownSorted(AlertLevel lvl) const {
     std::vector<const Alert*> out;
     for (const auto& a : alerts_) {
-        bool shown = (a.active || a.latched);
+        bool shown = (a.active || a.latched) && !a.cleared;
         if (shown && a.level == lvl) out.push_back(&a);
     }
     return out;

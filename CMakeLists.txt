@@ -34,3 +34,14 @@ target_include_directories(PRIM_sim PRIVATE
 
 
 target_link_libraries(PRIM_sim PRIVATE SDL2::SDL2 SDL2::SDL2main)
+
+# Headless tests of the PRIM core: no SDL, no ImGui
+enable_testing()
+add_executable(prim_tests
+        tests/prim_tests.cpp
+        src/prim_core.cpp
+        src/alerts.cpp
+)
+target_include_directories(prim_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_compile_definitions(prim_tests PRIVATE PRIM_SRC_DIR="${CMAKE_SOURCE_DIR}/src")
+add_test(NAME prim_tests COMMAND prim_tests)

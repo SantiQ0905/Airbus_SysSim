@@ -15,6 +15,7 @@ struct Alert {
     bool active = false;
     bool latched = false;
     bool acknowledged = false;
+    bool cleared = false;  // hidden by CLR while still active; RCL shows it again
     std::vector<std::string> ecam_actions; // Procedural steps for pilot to follow
 };
 
@@ -29,12 +30,14 @@ public:
     AlertEdge set(int id, AlertLevel level, const std::string& text, bool condition_active, bool latch_when_active, const std::vector<std::string>& ecam_actions);
 
     void clearLatched(int id);
-    void clearAllLatched();
 
     bool masterWarningOn() const;
     bool masterCautionOn() const;
 
-    void acknowledgeAllVisible();
+    // CLR: acknowledge shown warnings/cautions, drop the ones whose fault is gone, hide the rest
+    void clearVisible();
+    // RCL: show again the warnings/cautions hidden by CLR that are still active
+    void recallCleared();
 
     std::vector<const Alert*> getShownSorted(AlertLevel lvl) const;
 

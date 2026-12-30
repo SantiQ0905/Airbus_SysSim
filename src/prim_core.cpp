@@ -4,14 +4,16 @@
 // Created on: 24/12/2025.
 
 #include "prim_core.h"
-#include <SDL2/SDL.h>
 #include <algorithm>
 #include <cmath>
 
 static float clampf(float v, float lo, float hi) { return std::max(lo, std::min(hi, v)); }
 static float lerpf(float a, float b, float t) { return a + (b - a) * t; }
 
-void PrimCore::update(const PilotInput& pilot, const Sensors& s, const Faults& f, float dt_sec, AlertManager& am, AutopilotState& ap,
+// Climb rate per knot per degree of flight path: 1 kt = 101.27 ft/min, times sin(1 deg)
+static constexpr float FPM_PER_KT_PER_DEG = 101.27f * 3.14159f / 180.0f;
+
+void PrimCore::update(const PilotInput& pilot, const Sensors& s, const Faults& f, FlapsPosition flaps, float dt_sec, AlertManager& am, AutopilotState& ap,
                       TrimSystem& trim, const LandingGear& gear, HydraulicSystem& hydraulics, const EngineState& engines, const APUState& apu) {
     // ========== Hydraulic Systems ==========
     hydraulics.green_avail = !f.green_hyd_fail;
@@ -30,9 +32,9 @@ void PrimCore::update(const PilotInput& pilot, const Sensors& s, const Faults& f
     // NORMAL LAW: All ELACs and SECs operational
     // ALTERNATE LAW: One or more ELAC failures
     // DIRECT LAW: Multiple critical failures (simplified)
-    if (f.elac1_fail && f.elac2_fail) {
+    if (!fctl_status_.elac1_avail && !fctl_status_.elac2_avail) {
         fctl_status_.law = ControlLaw::DIRECT;
-    } else if (f.elac1_fail || f.elac2_fail || f.sec1_fail) {
+    } else if (!fctl_status_.elac1_avail || !fctl_status_.elac2_avail || !fctl_status_.sec1_avail) {
         fctl_status_.law = ControlLaw::ALTERNATE;
     } else {
         fctl_status_.law = ControlLaw::NORMAL;
@@ -57,33 +59,40 @@ void PrimCore::update(const PilotInput& pilot, const Sensors& s, const Faults& f
 
     // Alpha floor: triggers when AoA very high (unless system failed)
     // With hysteresis
-    static bool alpha_floor_engaged = false;
     const float ALPHA_FLOOR_ENGAGE = 14.0f;
     const float ALPHA_FLOOR_DISENGAGE = 12.5f;
 
     if (!f.alpha_floor_fail && s.ias_knots < 160.0f) {
-        if (!alpha_floor_engaged && s.aoa_deg > ALPHA_FLOOR_ENGAGE) {
-            alpha_floor_engaged = true;
-        } else if (alpha_floor_engaged && s.aoa_deg < ALPHA_FLOOR_DISENGAGE) {
-            alpha_floor_engaged = false;
+        if (!alpha_floor_engaged_ && s.aoa_deg > ALPHA_FLOOR_ENGAGE) {
+            alpha_floor_engaged_ = true;
+        } else if (alpha_floor_engaged_ && s.aoa_deg < ALPHA_FLOOR_DISENGAGE) {
+            alpha_floor_engaged_ = false;
         }
-        fctl_status_.alpha_floor = alpha_floor_engaged;
+        fctl_status_.alpha_floor = alpha_floor_engaged_;
     } else {
         fctl_status_.alpha_floor = false;
-        alpha_floor_engaged = false;
+        alpha_floor_engaged_ = false;
     }
 
     // High speed protection
     fctl_status_.high_speed_prot = (s.ias_knots > 340.0f) || (s.mach > 0.82f);
 
     // ========== Compute V-Speeds and BUSS ==========
-    // Assume clean config for now (can be refined with actual flaps state later)
-    FlapsPosition flaps_est = (s.ias_knots < 180.0f) ? FlapsPosition::CONF_3 : FlapsPosition::RETRACTED;
-    computeVSpeeds(s, flaps_est, gear);
-    computeBUSS(s, flaps_est, gear, f, pilot.thrust);
+    computeVSpeeds(s, flaps, gear);
+    computeBUSS(s, flaps, gear, f, pilot.thrust);
+
+    // ========== Autopilot Forced Disconnect ==========
+    // AP drops on jams, loss of hydraulics, direct law, or a firm stick input (instinctive override)
+    bool stick_override = std::abs(pilot.pitch) > 0.5f || std::abs(pilot.roll) > 0.5f;
+    bool ap_must_drop = f.elevator_jam || f.aileron_jam || !hydraulics_ok
+                     || fctl_status_.law == ControlLaw::DIRECT || stick_override;
+    if (ap_must_drop) {
+        ap.hdg_mode = ap.alt_mode = ap.vs_mode = false;
+    }
 
     // ========== Autopilot Disconnect Detection ==========
-    bool ap_currently_active = ap.spd_mode || ap.hdg_mode || ap.alt_mode || ap.vs_mode;
+    // A/THR (spd_mode) is not part of the AP: turning it off must not trigger "AP OFF"
+    bool ap_currently_active = ap.hdg_mode || ap.alt_mode || ap.vs_mode;
     bool ap_just_disconnected = ap.was_active_last_frame && !ap_currently_active;
     ap.was_active_last_frame = ap_currently_active;
 
@@ -102,7 +111,8 @@ void PrimCore::update(const PilotInput& pilot, const Sensors& s, const Faults& f
         "* MONITOR ALTITUDE"
     });
 
-    bool stall = (!f.adr1_fail) && (s.ias_knots < 140.0f) && (s.aoa_deg > 12.0f);
+    // No stall warning in normal law: alpha protection keeps the aircraft out of the stall
+    bool stall = (!f.adr1_fail) && (fctl_status_.law != ControlLaw::NORMAL) && (s.ias_knots < 140.0f) && (s.aoa_deg > 12.0f);
     am.set(300, AlertLevel::WARNING, "STALL", stall, false);
 
     // PULL UP warning (GPWS-style terrain alert)
@@ -223,12 +233,22 @@ void PrimCore::update(const PilotInput& pilot, const Sensors& s, const Faults& f
     am.set(800, AlertLevel::WARNING, "AP OFF", ap_just_disconnected, true);
 
     // Electrical failures
-    am.set(810, AlertLevel::WARNING, "ELEC EMER CONFIG", f.total_electrical_fail, true, {
+    // Single ELEC EMER CONFIG alert for both causes: total failure, or both generators lost without APU
+    bool gens_lost = f.gen1_fail && f.gen2_fail && !apu.running;
+    std::vector<std::string> elec_emer_actions = {
         "* ALL BUSES ........ OFF",
         "* EMER GEN ......... ON",
         "* SHED ALL NON-ESS LOADS",
         "* LAND ASAP"
-    });
+    };
+    if (gens_lost && !f.total_electrical_fail) {
+        elec_emer_actions = {
+            "* RAT DEPLOYED",
+            "* EMERGENCY ELECTRICAL ONLY",
+            "* LAND ASAP"
+        };
+    }
+    am.set(810, AlertLevel::WARNING, "ELEC EMER CONFIG", f.total_electrical_fail || gens_lost, true, elec_emer_actions);
     am.set(811, AlertLevel::CAUTION, "ELEC AC BUS FAULT", f.partial_electrical_fail && !f.total_electrical_fail, true, {
         "* AC BUS 1 ......... OFF",
         "* GEN 1 ............ CHECK",
@@ -275,11 +295,6 @@ void PrimCore::update(const PilotInput& pilot, const Sensors& s, const Faults& f
         "* GEN 2 ............. OFF",
         "* APU START ......... CONSIDER"
     });
-    am.set(952, AlertLevel::WARNING, "ELEC EMER CONFIG", (f.gen1_fail && f.gen2_fail && !apu.running), true, {
-        "* RAT DEPLOYED",
-        "* EMERGENCY ELECTRICAL ONLY",
-        "* LAND ASAP"
-    });
     am.set(953, AlertLevel::CAUTION, "BAT 1 FAULT", f.bat1_fail, true, {
         "* BAT 1 ............. OFF",
         "* BAT 2 ............. MONITOR"
@@ -313,7 +328,7 @@ void PrimCore::update(const PilotInput& pilot, const Sensors& s, const Faults& f
         bool shown = (a.active || a.latched);
         if (shown && a.level != AlertLevel::MEMO) { haveAnyNonMemo = true; break; }
     }
-    am.set(900, AlertLevel::MEMO, "NORMAL", !haveAnyNonMemo, false);
+    am.set(1000, AlertLevel::MEMO, "NORMAL", !haveAnyNonMemo, false);
 
     // ========== Control Law Implementation ==========
     float elevator_authority = 1.0f;
@@ -339,22 +354,6 @@ void PrimCore::update(const PilotInput& pilot, const Sensors& s, const Faults& f
     float effective_pitch = pilot.pitch;
     float effective_roll = pilot.roll;
 
-    // ========== Trim System ==========
-    // Trim runaway condition
-    if (f.trim_runaway) {
-        // Trim runs away at 0.5 deg/sec
-        trim.pitch_trim_deg += 0.5f * dt_sec;
-        trim.pitch_trim_deg = clampf(trim.pitch_trim_deg, -13.5f, 4.0f);
-        trim.auto_trim = false;  // Disable auto trim
-    } else if (trim.auto_trim && (ap.alt_mode || ap.vs_mode)) {
-        // Auto-trim to relieve control forces when autopilot is active
-        float trim_target = -effective_pitch * 2.0f;
-        float trim_rate = 0.3f;  // deg/sec
-        float trim_alpha = 1.0f - std::exp(-trim_rate * dt_sec);
-        trim.pitch_trim_deg = lerpf(trim.pitch_trim_deg, trim_target, trim_alpha);
-        trim.pitch_trim_deg = clampf(trim.pitch_trim_deg, -13.5f, 4.0f);
-    }
-
     // ========== Bank Angle Protection (Normal Law Only) ==========
     if (fctl_status_.law == ControlLaw::NORMAL && !gear.weight_on_wheels) {
         float max_bank = 67.0f;  // Maximum bank angle in normal law
@@ -373,24 +372,57 @@ void PrimCore::update(const PilotInput& pilot, const Sensors& s, const Faults& f
         if (hdg_error > 180.0f) hdg_error -= 360.0f;
         if (hdg_error < -180.0f) hdg_error += 360.0f;
 
-        // Proportional controller: heading error -> desired roll
-        float target_roll = clampf(hdg_error * 0.5f, -25.0f, 25.0f); // Max 25 deg bank
+        // PI controller: heading error -> desired roll. The integral cancels steady yaw (e.g. one engine out)
+        // Only integrate near the target so a large heading change does not wind it up
+        if (std::abs(hdg_error) < 10.0f) {
+            hdg_integrator_ = clampf(hdg_integrator_ + hdg_error * dt_sec, -200.0f, 200.0f);
+        }
+        float target_roll = clampf(hdg_error * 0.5f + hdg_integrator_ * 0.05f, -25.0f, 25.0f); // Max 25 deg bank
         float roll_error = target_roll - s.roll_deg;
         effective_roll = clampf(roll_error * 0.04f, -1.0f, 1.0f);
+    } else {
+        hdg_integrator_ = 0.0f;
     }
+
+    // Vertical speed per degree of pitch grows with airspeed (see updateFlightDynamics),
+    // so scale the AP pitch gains to keep the loop gain of the old 200 fpm/deg model
+    float vs_gain_sched = 200.0f / (std::max(s.ias_knots, 100.0f) * FPM_PER_KT_PER_DEG);
 
     // ALTITUDE MODE: Adjust pitch to maintain target altitude (overrides VS mode)
     if (ap.alt_mode) {
         float alt_error = ap.target_alt_ft - s.altitude_ft;
         float target_vs = clampf(alt_error * 2.0f, -2000.0f, 2000.0f); // Proportional controller
         float vs_error = target_vs - s.vs_fpm;
-        effective_pitch = clampf(vs_error * 0.0004f, -1.0f, 1.0f);
+        effective_pitch = clampf(vs_error * 0.0004f * vs_gain_sched, -1.0f, 1.0f);
     }
     // VERTICAL SPEED MODE: Adjust pitch to achieve target VS (only if ALT mode is off)
     else if (ap.vs_mode) {
         float vs_error = ap.target_vs_fpm - s.vs_fpm;
         // Increased gain for more responsive VS control
-        effective_pitch = clampf(vs_error * 0.0008f, -1.0f, 1.0f);
+        effective_pitch = clampf(vs_error * 0.0008f * vs_gain_sched, -1.0f, 1.0f);
+    }
+
+    // ========== Trim System ==========
+    // Runs after the vertical modes so it sees the real AP pitch command
+    if (f.trim_runaway) {
+        // Trim runs away at 0.5 deg/sec
+        trim.pitch_trim_deg += 0.5f * dt_sec;
+        trim.pitch_trim_deg = clampf(trim.pitch_trim_deg, -13.5f, 4.0f);
+        trim.auto_trim = false;  // Disable auto trim
+    } else if (trim.auto_trim && (ap.alt_mode || ap.vs_mode)) {
+        // Auto-trim relieves the AP: trim moves the same way as the command, at most 0.3 deg/sec,
+        // so over time the trim carries the steady elevator and the AP command returns to zero
+        float trim_rate = clampf(effective_pitch * elevator_max_deg * 0.5f, -0.3f, 0.3f);
+        trim.pitch_trim_deg = clampf(trim.pitch_trim_deg + trim_rate * dt_sec, -13.5f, 4.0f);
+    }
+
+    // ========== High Speed Protection (Normal Law Only) ==========
+    // Nose-up order proportional to the excess over VMO (340 kt) or MMO (0.82)
+    if (fctl_status_.law == ControlLaw::NORMAL && fctl_status_.high_speed_prot) {
+        float excess_kt = std::max(s.ias_knots - 340.0f, (s.mach - 0.82f) * 600.0f);
+        float nose_up = clampf(excess_kt * 0.03f, 0.0f, 0.6f);
+        effective_pitch = std::max(effective_pitch, 0.0f) + nose_up;  // pilot nose-down is ignored
+        effective_pitch = clampf(effective_pitch, -1.0f, 1.0f);
     }
 
     // ========== Alpha Protection Pitch Limiting (Normal Law Only) ==========
@@ -439,18 +471,15 @@ void PrimCore::update(const PilotInput& pilot, const Sensors& s, const Faults& f
         smoothed_protection_strength_ = 0.0f;
     }
 
-    // Alpha floor adds nose-up pitch (auto pitch up when alpha floor active)
-    float alpha_floor_pitch = fctl_status_.alpha_floor ? 0.4f : 0.0f;  // Increased from 0.3f for stronger recovery
-
     // Apply trim to elevator command (trim affects pitch)
     float trim_effect = trim.pitch_trim_deg / elevator_max_deg;  // Normalize trim to -1..+1 range
 
-    elevator_cmd_deg_ = (effective_pitch + alpha_floor_pitch + trim_effect) * elevator_max_deg * elevator_authority;
+    elevator_cmd_deg_ = (effective_pitch + trim_effect) * elevator_max_deg * elevator_authority;
     aileron_cmd_deg_ = effective_roll * aileron_max_deg * aileron_authority;
 
     // Apply jams
-    if (f.elevator_jam) elevator_cmd_deg_ = surfaces_.elevator_deg;
-    if (f.aileron_jam) aileron_cmd_deg_ = surfaces_.aileron_deg;
+    if (f.elevator_jam || !hydraulics_ok) elevator_cmd_deg_ = surfaces_.elevator_deg;
+    if (f.aileron_jam || !hydraulics_ok) aileron_cmd_deg_ = surfaces_.aileron_deg;
 
     // Response dynamics (faster in direct law, slower in normal law with protections)
     float response_hz = (fctl_status_.law == ControlLaw::DIRECT) ? 12.0f : 8.0f;
@@ -465,7 +494,7 @@ void PrimCore::update(const PilotInput& pilot, const Sensors& s, const Faults& f
 
 void PrimCore::updateFlightDynamics(Sensors& s, const PilotInput& pilot, FlapsPosition flaps, float dt_sec, const AutopilotState& ap,
                                     const Speedbrakes& speedbrakes, LandingGear& gear, const Weather& weather, const EngineState& engines,
-                                    const TrimSystem& trim) {
+                                    const TrimSystem& trim, const Faults& f) {
     // Improved flight dynamics model - more realistic and less aggressive
 
     // ========== Landing Gear Animation ==========
@@ -479,40 +508,38 @@ void PrimCore::updateFlightDynamics(Sensors& s, const PilotInput& pilot, FlapsPo
     }
 
     // Update weight on wheels based on ground contact
-    gear.weight_on_wheels = (s.altitude_ft <= 0.0f) && (s.ias_knots < 80.0f);
+    gear.weight_on_wheels = (s.altitude_ft <= 0.0f) && (gear.position == GearPosition::DOWN);
 
     // ========== Autopilot Speed Control ==========
     // When autothrust is active, it controls thrust automatically and overrides manual levers
     float effective_thrust = pilot.thrust;
 
-    // ========== Alpha Floor Auto-TOGA ==========
-    // When alpha floor activates, automatically apply TOGA (takeoff/go-around) thrust
-    // This is authentic Airbus behavior for stall recovery
-    if (fctl_status_.alpha_floor) {
-        effective_thrust = 1.0f;  // TOGA power
-    }
-
     // AUTOTHRUST MODE: Automatically control thrust to reach target speed
     if (ap.autothrust && ap.spd_mode) {
         // P+I controller for better speed tracking
-        static float thrust_integrator = 0.0f;
-
         float speed_error = ap.target_spd_knots - s.ias_knots;
 
         // Proportional gain
         float thrust_p = speed_error * 0.006f;
 
         // Integral gain (accumulate error)
-        thrust_integrator += speed_error * dt_sec * 0.001f;
-        thrust_integrator = clampf(thrust_integrator, -0.3f, 0.3f);
+        thrust_integrator_ += speed_error * dt_sec * 0.001f;
+        thrust_integrator_ = clampf(thrust_integrator_, -0.3f, 0.3f);
 
         // Calculate thrust command directly (overrides manual levers)
-        effective_thrust = clampf(0.5f + thrust_p + thrust_integrator, 0.0f, 1.0f);
+        effective_thrust = clampf(0.5f + thrust_p + thrust_integrator_, 0.0f, 1.0f);
     } else {
         // Reset integrator when autothrust is off
-        static float thrust_integrator = 0.0f;
-        thrust_integrator = 0.0f;
+        thrust_integrator_ = 0.0f;
     }
+
+    // ALPHA FLOOR: siempre al final, tiene prioridad sobre A/THR y palancas
+    if (fctl_status_.alpha_floor) {
+        effective_thrust = 1.0f;  // TOGA
+    }
+
+    // Empuje ordenado, antes de descontar motores apagados. Lo usan N1, N2, EGT y FF
+    const float commanded_thrust = effective_thrust;
 
     // ========== Engine Failures ==========
     // Adjust effective thrust based on engine status
@@ -524,20 +551,9 @@ void PrimCore::updateFlightDynamics(Sensors& s, const PilotInput& pilot, FlapsPo
     }
     effective_thrust *= engine_thrust_mult;
 
-    // ========== Granular Engine Failures (New) ==========
-    // Apply faults structure effects
-    const Faults* f_ptr = reinterpret_cast<const Faults*>(&fctl_status_);  // Temporary access pattern
-    // Note: In production, would pass Faults explicitly to updateFlightDynamics
-
-    // Engine vibration reduces max thrust
-    float eng_vib_mult = 1.0f;
-    // Compressor stall reduces thrust significantly
-    float eng_stall_mult = 1.0f;
-
-    // These effects would be applied if we had Faults available:
-    // if (f.eng1_vibration_high || f.eng2_vibration_high) eng_vib_mult = 0.85f;
-    // if (f.eng1_compressor_stall || f.eng2_compressor_stall) eng_stall_mult = 0.5f;
-
+    // ========== Granular Engine Failures ==========
+    float eng_vib_mult = (f.eng1_vibration_high || f.eng2_vibration_high) ? 0.85f : 1.0f;
+    float eng_stall_mult = (f.eng1_compressor_stall || f.eng2_compressor_stall) ? 0.5f : 1.0f;
     effective_thrust *= eng_vib_mult * eng_stall_mult;
 
     // ========== Flaps Effects ==========
@@ -583,19 +599,23 @@ void PrimCore::updateFlightDynamics(Sensors& s, const PilotInput& pilot, FlapsPo
     float flaps_drag_mult = s.smoothed_flaps_drag_mult;
     float flaps_lift_bonus = s.smoothed_flaps_lift_bonus;
 
+    // Simulated time drives turbulence so it is the same on every machine and frame rate
+    sim_time_s_ += dt_sec;
+    const float t = sim_time_s_;
+
     // ========== Pitch Dynamics ==========
     // Elevator affects pitch rate
     float pitch_rate_dps = surfaces_.elevator_deg * 2.0f; // deg/sec
 
-    // Turbulence affects pitch
+    // Turbulence affects pitch (sum of incommensurate sines reads as irregular gusts)
     if (weather.turbulence_intensity > 0.0f) {
-        float pitch_turb = weather.turbulence_intensity * std::cos(SDL_GetPerformanceCounter() * 0.0012f) * 8.0f;
+        float pitch_turb = weather.turbulence_intensity * (std::cos(t * 2.3f) + 0.5f * std::sin(t * 5.7f)) * 5.3f;
         pitch_rate_dps += pitch_turb;
     }
 
     // Windshear creates sudden pitch changes
     if (weather.windshear_intensity > 0.0f && s.altitude_ft < 1500.0f) {
-        float windshear_pitch = weather.windshear_intensity * std::sin(SDL_GetPerformanceCounter() * 0.002f) * 15.0f;
+        float windshear_pitch = weather.windshear_intensity * std::sin(t * 0.9f) * 15.0f;
         pitch_rate_dps += windshear_pitch;
     }
 
@@ -616,7 +636,7 @@ void PrimCore::updateFlightDynamics(Sensors& s, const PilotInput& pilot, FlapsPo
 
     // Turbulence affects roll
     if (weather.turbulence_intensity > 0.0f) {
-        float roll_turb = weather.turbulence_intensity * std::sin(SDL_GetPerformanceCounter() * 0.0015f) * 10.0f;
+        float roll_turb = weather.turbulence_intensity * (std::sin(t * 1.9f) + 0.5f * std::cos(t * 4.3f)) * 6.7f;
         roll_rate_dps += roll_turb;
     }
 
@@ -642,9 +662,20 @@ void PrimCore::updateFlightDynamics(Sensors& s, const PilotInput& pilot, FlapsPo
     while (s.heading_deg >= 360.0f) s.heading_deg -= 360.0f;
 
     // ========== Altitude & Vertical Speed ==========
-    float target_vs = s.pitch_deg * 200.0f; // fpm
+    // Climb comes from speed along the pitch attitude; lift lost below VLS or past the
+    // critical AoA turns into sink, so a stall now ends in a descent.
+    // shortcut: sink gains (6000 fpm, 0.12/deg) are hand-tuned, not A320 data; revisit with a real lift model
+    const float ALPHA_CRIT = 15.0f;
+    float lift_ratio = (vspeeds_.vls > 0.0f) ? clampf(s.ias_knots / vspeeds_.vls, 0.0f, 1.0f) : 1.0f;
+    if (s.aoa_deg > ALPHA_CRIT) {
+        lift_ratio *= clampf(1.0f - (s.aoa_deg - ALPHA_CRIT) * 0.12f, 0.2f, 1.0f);
+    }
+    float climb_vs = s.ias_knots * 101.27f * std::sin(s.pitch_deg * 3.14159f / 180.0f);
+    float sink_vs  = -6000.0f * (1.0f - lift_ratio * lift_ratio);
+    float target_vs = climb_vs + sink_vs; // fpm
     float vs_alpha = 1.0f - std::exp(-2.0f * dt_sec);
     s.vs_fpm = lerpf(s.vs_fpm, target_vs, vs_alpha);
+    if (s.altitude_ft <= 0.0f && s.vs_fpm < 0.0f) s.vs_fpm = 0.0f;  // the ground holds the aircraft
     s.altitude_ft += s.vs_fpm * (dt_sec / 60.0f);
     s.altitude_ft = clampf(s.altitude_ft, 0.0f, 45000.0f);
 
@@ -690,20 +721,15 @@ void PrimCore::updateFlightDynamics(Sensors& s, const PilotInput& pilot, FlapsPo
     float gravity_effect = -s.pitch_deg * 0.12f; // Reduced from 0.2
 
     // ========== Weather Effects ==========
-    // Headwind/tailwind component
-    float wind_heading_diff = weather.wind_direction_deg - s.heading_deg;
-    float headwind_component = weather.wind_speed_knots * std::cos(wind_heading_diff * 3.14159f / 180.0f);
-    float wind_effect = headwind_component * 0.015f;  // Headwind slows, tailwind speeds
-
     // Turbulence adds random disturbances
     float turbulence_effect = 0.0f;
     if (weather.turbulence_intensity > 0.0f) {
         // Random turbulence (simplified - would use actual random in production)
-        turbulence_effect = weather.turbulence_intensity * std::sin(SDL_GetPerformanceCounter() * 0.001f) * 2.0f;
+        turbulence_effect = weather.turbulence_intensity * (std::sin(t * 1.3f) + 0.5f * std::sin(t * 3.1f)) * 1.3f;
     }
 
     // Net acceleration
-    float speed_change_rate = thrust_force - total_drag - induced_drag + gravity_effect + wind_effect + turbulence_effect;
+    float speed_change_rate = thrust_force - total_drag - induced_drag + gravity_effect + turbulence_effect;
 
     s.ias_knots += speed_change_rate * dt_sec;
     s.ias_knots = clampf(s.ias_knots, 0.0f, 380.0f);
@@ -717,7 +743,7 @@ void PrimCore::updateFlightDynamics(Sensors& s, const PilotInput& pilot, FlapsPo
     // AoA depends on pitch, speed, and flaps
     // Flaps allow higher AoA at lower speeds
     float speed_factor = clampf((250.0f - s.ias_knots) / 150.0f, -1.0f, 1.0f);
-    float target_aoa = s.pitch_deg * 0.4f + speed_factor * 8.0f + flaps_lift_bonus;
+    float target_aoa = s.pitch_deg * 0.4f + speed_factor * 8.0f - flaps_lift_bonus * 0.4f;
 
     // Smooth AoA changes
     float aoa_alpha = 1.0f - std::exp(-3.0f * dt_sec);
@@ -729,9 +755,10 @@ void PrimCore::updateFlightDynamics(Sensors& s, const PilotInput& pilot, FlapsPo
     s.tat_c = lerpf(s.tat_c, isa_temp, 0.1f * dt_sec);
 
     // ========== Load Factor ==========
-    float pitch_g = std::abs(pitch_rate_dps) * 0.01f;
-    float roll_g = std::abs(s.roll_deg) * 0.005f;
-    s.nz = 1.0f + pitch_g + roll_g;
+    // Signed: a push gives less than 1 G and can go negative (QF72). Bank limited to avoid cos(90) = 0
+    const float DEG2RAD = 3.14159f / 180.0f;
+    float bank_rad = clampf(s.roll_deg, -80.0f, 80.0f) * DEG2RAD;
+    s.nz = std::cos(s.pitch_deg * DEG2RAD) / std::cos(bank_rad) + pitch_rate_dps * 0.03f;
     s.nz = clampf(s.nz, -1.0f, 3.0f);
 
     // ========== Engine Simulation ==========
@@ -743,10 +770,10 @@ void PrimCore::updateFlightDynamics(Sensors& s, const PilotInput& pilot, FlapsPo
 
     // Only update engine parameters if at least one engine is running
     if (engines.engine1_running || engines.engine2_running) {
-        target_n1 = 20.0f + pilot.thrust * 80.0f; // 20% idle to 100% TOGA
-        target_n2 = 50.0f + pilot.thrust * 50.0f; // 50% idle to 100% TOGA
-        target_egt = 300.0f + pilot.thrust * 600.0f; // EGT increases with thrust
-        target_ff = 300.0f + pilot.thrust * 2700.0f; // Fuel flow kg/hr per engine
+        target_n1 = 20.0f + commanded_thrust * 80.0f; // 20% idle to 100% TOGA
+        target_n2 = 50.0f + commanded_thrust * 50.0f; // 50% idle to 100% TOGA
+        target_egt = 300.0f + commanded_thrust * 600.0f; // EGT increases with thrust
+        target_ff = 300.0f + commanded_thrust * 2700.0f; // Fuel flow kg/hr per engine
 
         // If one engine failed, the other runs hotter
         if (!engines.engine1_running || !engines.engine2_running) {
@@ -762,8 +789,9 @@ void PrimCore::updateFlightDynamics(Sensors& s, const PilotInput& pilot, FlapsPo
     engine_data_.fuel_flow = lerpf(engine_data_.fuel_flow, target_ff, engine_alpha * 0.5f);
 }
 
-FlightPhase PrimCore::detectFlightPhase(const Sensors& s, const LandingGear& gear, const EngineState& engines) const {
-    // Detect current flight phase based on conditions
+FlightPhase PrimCore::detectFlightPhase(const Sensors& s, const LandingGear& gear, const EngineState& engines) {
+    // Detect current flight phase based on conditions.
+    // The previous phase separates TAKEOFF from ROLLOUT (both fast on the ground) and enables LANDING.
     bool on_ground = gear.weight_on_wheels;
     bool engines_running = engines.engine1_running || engines.engine2_running;
     bool low_speed = s.ias_knots < 80.0f;
@@ -771,26 +799,34 @@ FlightPhase PrimCore::detectFlightPhase(const Sensors& s, const LandingGear& gea
     bool descending = s.vs_fpm < -500.0f;
     bool low_altitude = s.altitude_ft < 3000.0f;
     bool high_altitude = s.altitude_ft > 10000.0f;
+    bool was_landing = last_phase_ == FlightPhase::APPROACH || last_phase_ == FlightPhase::LANDING
+                    || last_phase_ == FlightPhase::ROLLOUT;
 
+    FlightPhase phase = FlightPhase::CRUISE;  // Default
     if (on_ground && !engines_running) {
-        return FlightPhase::PREFLIGHT;
-    } else if (on_ground && engines_running && low_speed) {
-        return FlightPhase::TAXI;
-    } else if ((on_ground || (low_altitude && climbing)) && !low_speed) {
-        return FlightPhase::TAKEOFF;
+        phase = FlightPhase::PREFLIGHT;
+    } else if (on_ground && low_speed) {
+        phase = FlightPhase::TAXI;
+    } else if (on_ground) {
+        phase = was_landing ? FlightPhase::ROLLOUT : FlightPhase::TAKEOFF;
+    } else if (low_altitude && climbing && !low_speed) {
+        phase = FlightPhase::TAKEOFF;
+    } else if (s.altitude_ft < 50.0f && gear.position == GearPosition::DOWN && was_landing) {
+        phase = FlightPhase::LANDING;  // flare and touchdown
     } else if (climbing && !low_altitude) {
-        return FlightPhase::CLIMB;
+        phase = FlightPhase::CLIMB;
     } else if (!climbing && !descending && high_altitude) {
-        return FlightPhase::CRUISE;
+        phase = FlightPhase::CRUISE;
     } else if (descending && high_altitude) {
-        return FlightPhase::DESCENT;
-    } else if (descending && low_altitude && !on_ground) {
-        return FlightPhase::APPROACH;
-    } else if (on_ground && !low_speed) {
-        return FlightPhase::ROLLOUT;
+        phase = FlightPhase::DESCENT;
+    } else if (descending && low_altitude) {
+        phase = FlightPhase::APPROACH;
+    } else if (was_landing && low_altitude) {
+        phase = last_phase_;  // level segment on approach keeps the phase
     }
 
-    return FlightPhase::CRUISE;  // Default
+    last_phase_ = phase;
+    return phase;
 }
 
 void PrimCore::updateGPWS(const Sensors& s, const LandingGear& gear, const Weather& weather, float dt_sec) {
@@ -822,22 +858,23 @@ void PrimCore::updateGPWS(const Sensors& s, const LandingGear& gear, const Weath
     // Altitude callouts (only during approach - descending below 2500ft)
     bool approaching = (s.vs_fpm < -300.0f) && !gear.weight_on_wheels;
 
-    // Reset callouts when climbing above 3000ft
-    if (s.altitude_ft > 3000.0f && s.vs_fpm > 0.0f) {
-        gpws_callouts_.called_2500 = false;
-        gpws_callouts_.called_1000 = false;
-        gpws_callouts_.called_500 = false;
-        gpws_callouts_.called_400 = false;
-        gpws_callouts_.called_300 = false;
-        gpws_callouts_.called_200 = false;
-        gpws_callouts_.called_100 = false;
-        gpws_callouts_.called_50 = false;
-        gpws_callouts_.called_40 = false;
-        gpws_callouts_.called_30 = false;
-        gpws_callouts_.called_20 = false;
-        gpws_callouts_.called_10 = false;
-        gpws_callouts_.retard_active = false;
-    }
+    // Re-arm each callout once the aircraft is 200 ft above it, so a low go-around gets them again
+    auto rearm = [&](bool& called, float callout_ft) {
+        if (s.altitude_ft > callout_ft + 200.0f) called = false;
+    };
+    rearm(gpws_callouts_.called_2500, 2500.0f);
+    rearm(gpws_callouts_.called_1000, 1000.0f);
+    rearm(gpws_callouts_.called_500, 500.0f);
+    rearm(gpws_callouts_.called_400, 400.0f);
+    rearm(gpws_callouts_.called_300, 300.0f);
+    rearm(gpws_callouts_.called_200, 200.0f);
+    rearm(gpws_callouts_.called_100, 100.0f);
+    rearm(gpws_callouts_.called_50, 50.0f);
+    rearm(gpws_callouts_.called_40, 40.0f);
+    rearm(gpws_callouts_.called_30, 30.0f);
+    rearm(gpws_callouts_.called_20, 20.0f);
+    rearm(gpws_callouts_.called_10, 10.0f);
+    if (s.altitude_ft > 220.0f) gpws_callouts_.retard_active = false;
 
     if (approaching && !gpws_callouts_.pull_up_active && !gpws_callouts_.windshear_active) {
         // Altitude callouts
@@ -895,7 +932,7 @@ void PrimCore::updateGPWS(const Sensors& s, const LandingGear& gear, const Weath
 
     // RETARD callout (thrust reduction on landing below 20ft)
     if (gpws_callouts_.retard_active && s.altitude_ft < 20.0f && s.altitude_ft > 5.0f && !gear.weight_on_wheels) {
-        if (gpws_callouts_.current_callout != "RETARD") {
+        if (gpws_callouts_.current_callout.empty()) {
             gpws_callouts_.current_callout = "RETARD";
             gpws_callouts_.callout_timer = 3.0f;  // Keep showing until touchdown
         }

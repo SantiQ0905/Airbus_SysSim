@@ -1,0 +1,5 @@
+{
+  "name": "prim-sim",
+  "version": "1.2.0",
+  "dependencies": ["sdl2"]
+}

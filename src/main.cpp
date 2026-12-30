@@ -126,11 +126,11 @@ int main(int, char**) {
             // Detect flight phase
             flight_phase = prim.detectFlightPhase(sensors, gear, engines);
 
-            prim.update(pilot, sensors, faults, dt, alerts, autopilot, trim, gear, hydraulics, engines, apu);
+            prim.update(pilot, sensors, faults, flaps, dt, alerts, autopilot, trim, gear, hydraulics, engines, apu);
 
             // Update flight dynamics unless in manual override mode (for QF72-style scenarios)
             if (!sim_settings.manual_sensor_override) {
-                prim.updateFlightDynamics(sensors, pilot, flaps, dt, autopilot, speedbrakes, gear, weather, engines, trim);
+                prim.updateFlightDynamics(sensors, pilot, flaps, dt, autopilot, speedbrakes, gear, weather, engines, trim, faults);
             }
 
             // Update GPWS callouts
