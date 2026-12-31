@@ -59,6 +59,8 @@ jobs:
           autoconf-archive \
           automake \
           libtool \
+          libltdl-dev \
+          python3-venv \
           pkg-config
 
     - name: Install system dependencies (macOS)
