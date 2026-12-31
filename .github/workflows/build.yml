@@ -64,12 +64,16 @@ jobs:
       uses: ilammy/msvc-dev-cmd@v1
 
     # vcpkg.json in the repo root makes the toolchain install SDL2 during configure
+    # run-vcpkg turns on the x-gha cache, which vcpkg can no longer reach from a plain step.
+    # RUNVCPKG_VCPKG_ROOT: msvc-dev-cmd overwrites VCPKG_ROOT with the Visual Studio copy
     - name: Configure CMake
       shell: bash
+      env:
+        VCPKG_BINARY_SOURCES: clear
       run: |
         cmake -B build \
           -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
-          -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
+          -DCMAKE_TOOLCHAIN_FILE="$RUNVCPKG_VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
           -DVCPKG_TARGET_TRIPLET=${{ matrix.triplet }} \
           -G Ninja
 
