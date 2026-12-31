@@ -20,10 +20,10 @@ PRIM_sim/
 │       └── environment/       # Environmental sounds (wind, engines)
 
 Create the following directories:
-- D:\1.SQM\3.PERSONAL\1. DEVELOPMENT\CPP\PRIM_sim\assets\audio\gpws\
-- D:\1.SQM\3.PERSONAL\1. DEVELOPMENT\CPP\PRIM_sim\assets\audio\alerts\
-- D:\1.SQM\3.PERSONAL\1. DEVELOPMENT\CPP\PRIM_sim\assets\audio\systems\
-- D:\1.SQM\3.PERSONAL\1. DEVELOPMENT\CPP\PRIM_sim\assets\audio\environment\
+- assets/audio/gpws/
+- assets/audio/alerts/
+- assets/audio/systems/
+- assets/audio/environment/
 
 
 ================================================================================

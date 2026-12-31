@@ -14,6 +14,7 @@ DIST = WEB / "dist"
 SOURCES = ["src/prim_core.cpp", "src/sim_types.h", "src/alerts.cpp", "src/main.cpp",
            "src/ui_panels.cpp", "web/bridge.cpp", "README.md", "AUDIO_IMPLEMENTATION.txt"]
 STUDENT_ID = r"\bA0\d{7}\b"
+WINDOWS_PATH = rb"(?<![A-Za-z])[A-Za-z]:[\\/]+\w"  # D:\... o D:/..., pero no https://
 
 
 def git(*args):
@@ -61,6 +62,8 @@ rest = re.sub(r'<a href="https://(github\.com|www\.atsb\.gov\.au)/[^"]*"', "", h
 errors += [f"URL externa en index.html: {u}" for u in re.findall(r"""https?://[^\s"')]+|["'(]//\w[^\s"')]*""", rest)]
 files = sorted(p for p in DIST.rglob("*") if p.is_file())
 errors += [f"matricula en {p.name}" for p in files if re.search(STUDENT_ID.encode(), p.read_bytes())]
+# Las woff2 estan comprimidas: ahi una coincidencia solo puede ser azar
+errors += [f"ruta de Windows en {p.name}" for p in files if p.suffix != ".woff2" and re.search(WINDOWS_PATH, p.read_bytes())]
 
 weight = 0
 for p in files:

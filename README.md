@@ -138,7 +138,7 @@ python -m http.server 8000 --directory web/dist
 
 - `web/bridge.cpp` une el núcleo con el navegador. Si cambia el orden o el tamaño de los datos, sube `ABI_VERSION`.
 - En `web/src/index.html`, `{{archivo: texto}}` se convierte en el número de línea donde aparece ese texto. La compilación falla si no existe o si se repite.
-- La compilación también falla si la página pesa más de 80 KB con gzip (sin `code.json` ni fuentes), si aparece una matrícula o si carga algo de otro dominio.
+- La compilación también falla si la página pesa más de 80 KB con gzip (sin `code.json` ni fuentes), si aparece una matrícula o una ruta de Windows con letra de unidad, o si carga algo de otro dominio.
 - El workflow `web.yml` corre todo esto en cada PR y push a `main`. Un tag `web-v*` publica el zip en un release.
 
 ## Usage
