@@ -32,7 +32,7 @@ A high-fidelity Airbus Primary Flight Control Computer (PRIM) simulator with rea
   - Smoothed flaps effects (5 configurations: 0, 1, 2, 3, FULL)
   - Realistic 10-second landing gear extension/retraction animation
   - Energy management (speed/altitude trade-off)
-  - Weather effects (wind, turbulence, windshear)
+  - Weather effects (turbulence and windshear; wind has no effect until ground speed is modeled)
 
 - **GPWS (Ground Proximity Warning System)**
   - Altitude callouts (2500, 1000, 500, 400, 300, 200, 100, 50, 40, 30, 20, 10 ft)
@@ -118,6 +118,29 @@ cmake --build build
 ./build/PRIM_sim
 ```
 
+## Versión web
+
+La carpeta `web/` compila el mismo núcleo (`prim_core.cpp` y `alerts.cpp`) a WebAssembly y arma una página estática. La lógica de vuelo se queda en C++: JavaScript solo lee controles y dibuja.
+
+```bash
+pip install ziglang==0.17.1
+python web/build.py              # genera web/dist/ y syssim-web.zip
+node web/test/smoke.mjs          # contrato del .wasm
+node web/test/scenarios.mjs      # lo que afirma cada escenario de la página
+node web/test/faults.mjs         # clasificación de las 46 fallas
+```
+
+Para verla, sirve `web/dist/` por HTTP. Abrir el archivo directamente no funciona:
+
+```bash
+python -m http.server 8000 --directory web/dist
+```
+
+- `web/bridge.cpp` une el núcleo con el navegador. Si cambia el orden o el tamaño de los datos, sube `ABI_VERSION`.
+- En `web/src/index.html`, `{{archivo: texto}}` se convierte en el número de línea donde aparece ese texto. La compilación falla si no existe o si se repite.
+- La compilación también falla si la página pesa más de 80 KB con gzip (sin `code.json` ni fuentes), si aparece una matrícula o una ruta de Windows con letra de unidad, o si carga algo de otro dominio.
+- El workflow `web.yml` corre todo esto en cada PR y push a `main`. Un tag `web-v*` publica el zip en un release.
+
 ## Usage
 
 ### Normal Flight
@@ -159,7 +182,7 @@ cmake --build build
   - 10-second extension/retraction animation
   - Cannot retract with weight on wheels
 - **QF72 Mode**: Toggle manual sensor override
-- **Weather Controls**: Wind, turbulence, and windshear settings
+- **Weather Controls**: Turbulence and windshear settings (the wind sliders have no effect yet)
 - **Fault Injection**: Simulate various system failures (ELAC, SEC, hydraulics, etc.)
 
 ## Architecture
@@ -175,6 +198,7 @@ PRIM_sim/
 │   ├── ui_panels.cpp         # ImGui interface panels
 │   ├── ui_panels.h           # UI panel declarations
 │   └── sim_types.h           # Data structures and enums
+├── web/                      # WebAssembly build: bridge, page and tests
 ├── external/
 │   └── imgui/                # Dear ImGui library
 ├── assets/                   # (To be created for audio)

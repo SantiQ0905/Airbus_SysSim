@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Airbus SysSim por dentro</title>
+<meta name="description" content="Simulador educativo de los controles de vuelo de un Airbus, con su núcleo en C++ corriendo en el navegador.">
+<link rel="icon" href="data:,">
+<style>
+/* Una sola lamina nocturna. Los mandos son cristal; lo que se lee del simulador va en pantalla negra.
+ * Dentro de las pantallas: verde normal, cian seleccionado, ambar precaucion, rojo alarma, blanco fijo, amarillo referencia. */
+@font-face{font-family:'B612';font-weight:400;font-display:swap;src:url(fonts/b612-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'B612 Mono';font-weight:400;font-display:swap;src:url(fonts/b612-mono-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Saira;font-weight:300 600;font-display:swap;src:url(fonts/saira-latin-116-variable.woff2) format('woff2')}
+:root{color-scheme:dark;--bg:#050b1c;--txt:#f2f6fc;--txt-2:#c3d0e4;--edge:rgba(178,208,255,.2);--rule:#59636f;
+ --f-1:13px;--f-2:15px;--f-3:22px;--f-4:clamp(28px,2.8vw,40px);--gap:16px;--mono:'Cascadia Mono',Consolas,'SF Mono',Menlo,'DejaVu Sans Mono',monospace;
+ --g:oklch(85% .23 145);--c:oklch(86% .13 200);--a:oklch(82% .17 78);--r:oklch(68% .21 27);--warn:oklch(48% .19 28);--caut:oklch(46% .1 70);
+ --sky:oklch(58% .14 250);--earth:oklch(43% .08 60);--tape:oklch(40% .015 240);--yel:oklch(89% .18 98)}
+*,*::before,*::after{box-sizing:border-box}
+html,body{overflow-x:clip}html{scrollbar-color:var(--rule) var(--bg);background:var(--bg)}
+body{margin:0;color:var(--txt);font:400 var(--f-2)/1.5 Saira,Verdana,sans-serif;font-variant-numeric:tabular-nums;font-synthesis:none}
+::selection{background:#c3d0e4;color:#050b1c}
+h1,h2,h3,p,ol,ul,dl,dd{margin:0}h1,h2,h3{font-weight:400;overflow-wrap:break-word;min-width:0;text-wrap:balance}
+h2{font-size:var(--f-4);font-weight:300;line-height:1.15}h3{font-size:var(--f-3);line-height:1.25}p{text-wrap:pretty;max-width:68ch}a{color:var(--txt);text-underline-offset:.2em;text-decoration-thickness:1px}
+svg{display:block}.gr{color:var(--g)}.am{color:var(--a)}.re{color:var(--r)}.cy{color:var(--c)}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation;border:0}
+.wrap{width:100%;max-width:1808px;margin:0 auto;padding:0 24px}
+
+/* Cabina: mandos de cristal sobre un exterior que se inclina con el avion. Las pantallas son negras y opacas.
+ * Fuera de las pantallas, el color solo marca un estado encendido. */
+#cab{--row:clamp(460px,100svh - 340px,48vw);
+ position:relative;isolation:isolate;overflow:hidden;min-height:100svh;padding:20px 0 24px;background:#050b1c;color:var(--txt);font:400 var(--f-2)/1.4 Saira,Verdana,sans-serif;font-variant-numeric:tabular-nums}
+#sky{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+#cab p{color:var(--txt-2);text-wrap:pretty}
+#cab h1,#cab h2{font-size:var(--f-3);font-weight:400;letter-spacing:0;line-height:1.2}
+.gs{border-radius:18px;background:linear-gradient(165deg,rgba(150,186,240,.14),rgba(70,105,170,.03) 42%,rgba(110,150,220,.1)),rgba(8,17,40,.54);-webkit-backdrop-filter:blur(12px) saturate(1.6);backdrop-filter:blur(12px) saturate(1.6);
+ position:relative;box-shadow:0 10px 30px rgba(1,4,14,.35)}
+.gs::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:linear-gradient(145deg,rgba(235,244,255,.8),rgba(170,200,250,.16) 28%,rgba(170,200,250,.1) 66%,rgba(215,232,255,.5));-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.k{position:relative;min-height:40px;min-width:0;padding:6px 8px 0;border-radius:10px;background:rgba(168,200,255,.09);box-shadow:inset 0 0 0 1px rgba(178,208,255,.13);color:var(--txt);font-size:var(--f-1);line-height:1.2}
+.k::before{content:"";position:absolute;top:7px;left:50%;width:16px;height:2px;margin-left:-8px;background:rgba(200,218,245,.3)}
+.k:hover{background:rgba(168,200,255,.18)}.k:active{background:rgba(168,200,255,.05)}
+.k[aria-pressed=true]{color:var(--txt);background:rgba(168,200,255,.2);box-shadow:inset 0 0 0 1px rgba(200,222,255,.34)}.k[aria-pressed=true]::before{background:var(--g)}
+#cab .row .k[aria-pressed=true]::before{background:var(--txt)}#cab #en .k[aria-pressed=true]{background:rgba(168,200,255,.09);box-shadow:inset 0 0 0 1px rgba(178,208,255,.13)}#cab #en .k[aria-pressed=true]::before{background:rgba(200,218,245,.3)}#cab #en .k[aria-pressed=false]{background:rgba(168,200,255,.26)}#cab #en .k[aria-pressed=false]::before{background:var(--txt)}
+#cab .pm{padding:0;font-size:var(--f-2)}#cab .pm::before{display:none}
+.lb{font-size:var(--f-1);color:var(--txt-2)}
+
+.hd{display:grid;grid-template-columns:232px minmax(0,1fr) auto;gap:var(--gap);align-items:start;height:76px}
+#cab .hd p{font-size:var(--f-1);margin-top:4px;color:#fff}
+.tim{display:flex;gap:8px}#cab .tim .k{min-width:96px;background:rgba(20,38,78,.82)}#cab .tim .k:hover{background:rgba(44,68,118,.9)}#cab .tim .k[aria-pressed=true]{background:rgba(62,92,150,.9)}
+.deck{display:grid;gap:var(--gap);grid-template:"mw fcu fcu fcu" 100px "brief pfd ewd stk" var(--row) "ped ped ped ped" auto/232px var(--row) minmax(0,1fr) 216px}
+#mw{grid-area:mw;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px}
+#mw span{display:grid;place-content:center;border-radius:10px;font-size:var(--f-1);line-height:1.25;text-align:center;color:#9aa9c1;box-shadow:inset 0 0 0 1px rgba(178,208,255,.13)}
+#mw.w .w{background:var(--warn);color:#fff}#mw.c .c,#mw.w.c .c{background:var(--caut);color:#fff}
+.fcu{grid-area:fcu;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 184px;gap:24px;padding:10px}
+.fcu>div{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;grid-template-rows:32px 40px;gap:8px 6px}
+.fcu .q{grid-area:1/1/2/4;display:flex;align-items:baseline;justify-content:flex-end;gap:8px;padding:0 12px;background:#000;border-radius:8px;color:var(--c);font:400 22px/36px 'B612 Mono',monospace;height:32px}
+.fcu .q span{font:400 var(--f-1)/36px B612,sans-serif;width:28px}.fcu .md{grid-area:2/2}
+.fcu .last{grid-template:1fr/1fr 1fr;gap:8px}#cab .fcu .last .k{height:100%}
+.pfd,.ew{background:#000;border-radius:18px;overflow:hidden;box-shadow:0 0 0 1px var(--edge)}
+.pfd{grid-area:pfd}.pfd canvas{display:block;width:100%;aspect-ratio:1}
+.brief{grid-area:brief;display:flex;flex-direction:column;gap:var(--gap);min-height:0}
+.esc{display:grid;gap:6px;padding:10px}#cab .esc .k{padding:0 14px 0 26px;min-height:36px;text-align:left;font-size:var(--f-2)}
+#cab .esc .k::before{left:12px;top:11px;width:2px;height:14px;margin:0}#cab .esc .k[aria-pressed=true]::before{background:var(--txt)}
+.st{padding:14px;flex:1;min-height:0;overflow:auto}.st i{display:flex;gap:6px;margin-bottom:10px}.st i b{flex:1;height:2px;background:rgba(200,218,245,.25)}.st i b.on{background:var(--txt)}#hist p{font-size:var(--f-2);line-height:1.45;color:var(--txt)!important}
+.ewd{grid-area:ewd;display:grid;grid-template-rows:minmax(0,1fr) 40px;gap:12px;min-height:0;min-width:0}
+.ew{display:flex;flex-direction:column;padding:12px 14px;font:400 13px/18px B612,sans-serif;min-height:0}
+#eng svg{width:100%;max-width:400px;margin:0 auto;font:400 13px B612,sans-serif}#eng text{fill:#fff}#eng .cy{fill:var(--c)}#eng .gr{fill:var(--g)}#eng .re{fill:var(--r)}#eng .am{fill:var(--a)}#eng .bx{fill:none;stroke:#59636f}#eng .bx.am{stroke:var(--a)}
+.dial{fill:none;stroke:#fff;stroke-width:1}.dial.red{stroke:var(--r);stroke-width:3}.ndl{stroke:var(--g);stroke-width:2}.ndl.re{stroke:var(--r)}
+#al{flex:1 1 0;overflow:auto;min-height:0;border-top:1px solid #59636f;margin-top:10px;padding-top:8px;display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:14px;align-content:stretch;scrollbar-width:thin;scrollbar-color:#59636f #000}
+#al>div+div{border-left:1px solid #59636f;padding-left:12px}#al .ac{display:flex;gap:6px;align-items:baseline;padding-left:10px}#al .ac u{flex:1;min-width:8px;border-bottom:1px dotted currentColor;opacity:.6}#al .ac span{text-align:right}
+.mst{display:grid;grid-template-columns:1fr 1fr;gap:8px}#cab .mst .k{background:rgba(24,42,82,.72)}#cab .mst .k:hover{background:rgba(44,68,118,.8)}
+.stk{grid-area:stk;display:grid;grid-template-rows:auto minmax(0,1fr);gap:var(--gap);min-height:0}
+.stk>div{padding:12px 14px}.stk .lb{display:flex;justify-content:space-between}#tl{color:var(--txt)}
+.pad{position:relative;aspect-ratio:1;margin-top:8px;touch-action:none;-webkit-user-select:none;user-select:none;cursor:grab}.pad:active{cursor:grabbing}.pad svg{width:100%;height:100%;overflow:visible}
+.pad path,.pad line,.qd line{fill:none;stroke:#8fa3c2;stroke-width:1;vector-effect:non-scaling-stroke}.pad .lv{stroke:#fff;stroke-width:2}
+.pad text{fill:var(--txt-2);font-size:13px;text-anchor:middle}
+.thr{display:flex;flex-direction:column}.qd{position:relative;flex:1;min-height:0;margin-top:10px}
+.qd ol{list-style:none;position:absolute;inset:11px 0 11px 76px;padding:0;font-size:var(--f-1);line-height:1;color:var(--txt-2)}.qd li{position:absolute;translate:0 50%}.qd li::before{content:"";position:absolute;right:calc(100% + 8px);top:50%;width:12px;height:1px;background:#8fa3c2}.qd li.on{color:var(--txt)}.qd li.on::before{background:#fff;height:2px}
+.qd input{position:absolute;inset:0 auto 0 0;width:56px;height:100%;margin:0;-webkit-appearance:none;appearance:none;writing-mode:vertical-lr;direction:rtl;background:linear-gradient(#8fa3c2,#8fa3c2) 50%/1px 100% no-repeat;cursor:ns-resize;touch-action:none}
+.qd input::-webkit-slider-thumb{-webkit-appearance:none;width:52px;height:22px;border:2px solid #fff;border-radius:6px;background:linear-gradient(#fff,#fff) 50%/28px 1px no-repeat,#1b2c50}
+.qd input::-moz-range-thumb{box-sizing:border-box;width:52px;height:22px;border:2px solid #fff;border-radius:6px;background:linear-gradient(#fff,#fff) 50%/28px 1px no-repeat,#1b2c50}
+.ped{grid-area:ped;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,.8fr) minmax(0,.8fr) minmax(0,1.9fr);gap:24px;padding:10px 14px 12px}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-rows:auto 1fr;gap:8px}.row>.lb{grid-column:1/-1;white-space:nowrap}.row .k{grid-row:2}
+.wx{display:grid;grid-template-columns:1fr 1fr;gap:24px}.sld{display:grid;grid-template-columns:1fr auto;gap:8px;font-size:var(--f-1);color:var(--txt-2)}.sld output{color:var(--txt)}
+.sld input{grid-column:1/-1;width:100%;height:40px;margin:0;-webkit-appearance:none;appearance:none;background:linear-gradient(#8fa3c2,#8fa3c2) 0 50%/100% 1px no-repeat;cursor:ew-resize}
+.sld input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:26px;border:2px solid #fff;border-radius:5px;background:#1b2c50}.sld input::-moz-range-thumb{box-sizing:border-box;width:16px;height:26px;border:2px solid #fff;border-radius:5px;background:#1b2c50}
+.mob{display:none}
+
+/* Secciones */
+.sec{padding:112px 0 0}.sub{color:var(--txt-2);margin-top:12px}
+.scr{background:#000;border-radius:18px;box-shadow:0 0 0 1px var(--edge);padding:20px 24px;margin:0;min-width:0}
+.plot{width:100%;height:clamp(300px,31vw,440px);font:13px B612,sans-serif}.plot text{fill:#fff}.plot .gl{stroke:#2b333c}.plot .ref{stroke:var(--a);stroke-dasharray:6 6}
+.plot path{fill:none;stroke-width:2}.plot .s-g{stroke:var(--g)}.plot .s-r{stroke:var(--r)}.plot .s-a{stroke:var(--a)}.plot .s-w{stroke:#fff}.plot .t-g{fill:var(--g)}.plot .t-r{fill:var(--r)}.plot .t-a{fill:var(--a)}
+.vs{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px;margin-top:40px}
+#big{display:grid;align-content:space-evenly;gap:24px;border-left:1px solid var(--rule);padding-left:32px;font-family:B612,sans-serif}#big b{display:block;font-weight:400;font-size:var(--f-4);line-height:1.2}#big span{display:block;font-size:var(--f-1);line-height:1.55}
+.lw{display:grid;grid-template-columns:232px minmax(0,1fr) 216px 216px;gap:8px 32px;align-items:center;padding:20px 0;border-top:1px solid var(--edge)}.lw:first-child{margin-top:40px}.lw p{color:var(--txt-2)}
+.au{display:grid;grid-template-columns:1fr auto;font-size:var(--f-1);color:var(--txt-2);align-items:baseline}.au b{font-weight:400;font-size:var(--f-3);color:var(--txt)}.au i{grid-column:1/-1;height:2px;margin-top:4px;background:linear-gradient(#fff,#fff) 0/var(--v) 2px no-repeat,linear-gradient(var(--edge),var(--edge)) 0 100%/100% 1px no-repeat}
+
+/* Fallas: una fila por falla, nombre, tecla y efecto */
+#fs{columns:2;column-gap:var(--gap);margin-top:40px}
+.sy{break-inside:avoid;padding:18px 20px 8px;margin-bottom:var(--gap)}.sy h3{margin-bottom:8px}.sy summary{list-style:none;pointer-events:none}.sy summary::-webkit-details-marker{display:none}
+.fr{display:grid;grid-template-columns:168px 84px minmax(0,1fr);gap:16px;align-items:center;min-height:56px;padding:7px 0;border-top:1px solid var(--edge)}.fr p{font-size:var(--f-1);line-height:1.4;color:var(--txt-2)}
+.fr .k::after{content:"FAULT";visibility:hidden}.fr .k[aria-pressed=true]{color:var(--a)}.fr .k[aria-pressed=true]::after{visibility:visible}.fr .k[aria-pressed=true]::before{background:var(--a)}
+#ino{margin-top:24px;display:grid;grid-template-columns:232px minmax(0,1fr);gap:4px 16px;font-size:var(--f-1)}#ino h3{grid-column:1/-1}#ino>p{grid-column:1/-1;color:var(--txt-2);margin-bottom:12px;font-size:var(--f-2)}#ino dt{color:var(--txt)}#ino dd{color:var(--txt-2)}#ino dt,#ino dd{padding:8px 0;border-top:1px solid var(--edge)}#ino dl{display:contents}
+.mini{position:sticky;bottom:12px;z-index:3;margin-top:32px;padding:10px 12px 10px 24px;display:flex;flex-wrap:wrap;gap:8px 32px;align-items:center;font:400 var(--f-2)/1.2 B612,sans-serif}.mini span{white-space:pre}.mini b{font-weight:400}.mini div{margin-left:auto;display:flex;gap:8px;font-family:Saira,sans-serif}.mini .k{padding-inline:16px;background:#14264e}
+
+.mini .k::before,#arc .k::before,.vb .k::before,#rei::before{display:none}.mini .k,#arc .k,.vb .k,#cab #rei{padding-top:0;padding-bottom:0}.fr .k{box-shadow:inset 0 0 0 1px rgba(178,208,255,.42)}
+/* QF72 y codigo */
+.qg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:32px 48px;align-items:start;margin-top:40px}.qg p+p{margin-top:16px}.qg .plot{height:340px}figcaption{font:400 var(--f-1)/1.4 B612,sans-serif;margin-top:8px}
+#arc{margin-top:40px}#arc article{display:grid;grid-template-columns:264px minmax(0,1fr) auto auto;gap:8px 16px;align-items:center;border-top:1px solid var(--edge);padding:10px 0}#arc h3{font:400 14px/1.4 var(--mono)}#arc p{color:var(--txt-2)}#arc .k{padding-inline:18px}
+.toc{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 10px}.toc[hidden]{display:none}#cerr:empty{display:none}
+.lim{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--gap);margin-top:20px}.lim div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;padding:12px 0;border-top:1px solid var(--edge)}.lim dd{color:var(--txt-2)}#lmt{margin-top:64px}
+footer{margin-top:112px;padding:24px 0 32px;border-top:1px solid var(--edge);font-size:var(--f-1);color:var(--txt-2)}footer p{max-width:none}
+.vw{position:fixed;inset:0;z-index:9;background:#000;display:flex;flex-direction:column}.vw[hidden]{display:none}.vb{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 16px;background:#0c1733;border-bottom:1px solid var(--edge)}.vb b{flex:1 1 140px;font:400 14px/1.4 var(--mono)}.vb .k{padding-inline:18px}.vb select{min-height:44px;max-width:100%;padding:0 12px;border:0;border-radius:10px;background:#1b2c50}
+pre{margin:0;font:13px/1.6 var(--mono);color:#fff;tab-size:4}#vc{flex:1;overflow:auto;padding:12px 0 64px}#vc div{display:flex;white-space:pre;width:max-content;min-width:100%}#vc i{flex:none;width:58px;text-align:right;padding-right:16px;color:#8c99a8;font-style:normal;user-select:none}#vc .hit{background:#1b2c50}#vc .cm{color:#a9b4c0}
+
+@media(max-width:1180px){.vs,.qg{grid-template-columns:minmax(0,1fr)}#big{border:0;border-top:1px solid var(--rule);padding:24px 0 4px;grid-template-columns:1fr 1fr}#fs{columns:1}.lw{grid-template-columns:140px minmax(0,1fr) 150px 150px;gap:8px 20px}}
+@media(pointer:coarse){.k,#cab .k,#cab .esc .k{min-height:44px}}
+@media(max-width:720px){.wrap{padding:0 12px}.sec{padding-top:72px}footer{margin-top:72px}.scr{padding:16px 12px}
+ .lw{grid-template-columns:1fr 1fr}.lw h3,.lw p{grid-column:1/-1}#big{grid-template-columns:minmax(0,1fr)}
+ .sy{padding:16px 14px 6px}.fr{grid-template-columns:minmax(0,1fr) 76px;gap:4px 12px;padding:10px 0}.fr p{grid-row:2}.fr .k{grid-area:1/2/3/3}
+ #ino,.lim{grid-template-columns:minmax(0,1fr)}#ino dd{border:0;padding-top:0}#ino dt{padding-bottom:2px}
+ #arc article{grid-template-columns:minmax(0,1fr) auto auto}#arc article p{grid-area:2/1/3/-1}.toc{grid-column:1/-1}
+ .mini{padding:10px 12px;bottom:8px;gap:8px 16px;font-size:var(--f-1)}.mini div{margin:0;width:100%}.mini div .k{flex:1}}
+@media(max-width:1180px){#cab{--row:calc(50vw - 32px)}
+ .deck{grid-template:"fcu fcu fcu" auto "pfd pfd ewd" minmax(var(--row),auto) "brief stk stk" auto "ped ped ped" auto/minmax(0,1fr) 0 minmax(0,1fr)}.deck{column-gap:8px}
+ #mw{display:none}#al{min-height:112px}.fcu{gap:12px;grid-template-columns:repeat(4,minmax(0,1fr)) 120px}.fcu .last{grid-template:1fr 1fr/1fr}.hd{grid-template-columns:180px minmax(0,1fr) auto}#cab .tim .k{min-width:76px}
+ .stk{grid-template:minmax(0,1fr)/1fr 1fr}.ped{grid-template-columns:1.4fr 1fr 1fr}.wx{grid-column:1/-1}}
+/* Celular: no se vuela. Queda una lectura fija del PFD y toda la parte informativa */
+@media(max-width:720px),(max-height:500px) and (pointer:coarse){#cab{min-height:0;padding:20px 0 0;background:none}#sky{-webkit-mask:linear-gradient(#000 55%,transparent 82%);mask:linear-gradient(#000 55%,transparent 82%)}#cab .wrap{padding:0 12px}.hd{display:block;height:auto;margin-bottom:20px}.hd>div:nth-child(2),.tim,#mw,.fcu,.brief,.ewd,.stk,.ped,.mini,.fr .k{display:none}
+ .deck{display:block}.pfd{max-width:480px;margin:0 auto}.mob{display:block;max-width:480px;margin:12px auto 0}#cab .mob p+p{margin-top:8px;color:var(--txt)}
+ #fal .sub{display:none}.sy{padding:0 14px}.sy h3{padding:16px 0;margin:0}.fr{display:block}
+ .sy summary{pointer-events:auto;display:flex;justify-content:space-between;align-items:center}.sy summary::after{content:"";width:8px;height:8px;margin-right:4px;border:solid var(--txt-2);border-width:0 1px 1px 0;rotate:45deg}.sy details[open] summary::after{rotate:225deg}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<section id="cab"><canvas id="sky" aria-hidden="true"></canvas><div class="wrap">
+ <header class="hd"><div><h1>Airbus SysSim</h1><p>Santiago Quintana</p></div><div><h2 id="ht"></h2><p id="hp"></p></div>
+  <div class="tim"><button class="k" id="pau" type="button" aria-pressed="false">Pausa</button><button class="k" id="x4" type="button" aria-pressed="false" aria-label="Rápido, cuatro veces">Rápido ×4</button><button class="k" id="rei" type="button">Reiniciar</button></div></header>
+ <div class="deck">
+  <div class="gs" id="mw" role="status"><span class="w">MASTER<br>WARN</span><span class="c">MASTER<br>CAUT</span></div>
+  <div class="gs fcu" id="fcu"></div>
+  <div class="brief"><div class="gs esc" id="esc" role="group" aria-label="Escenarios"></div><div class="gs st"><div id="hist" aria-live="polite"></div></div></div>
+  <div class="pfd"><canvas id="pfd" role="img" aria-label="Pantalla primaria de vuelo"></canvas></div>
+  <div class="mob"><p>Pantalla primaria de vuelo en ley normal, 12 segundos después de jalar la palanca. La protección A.PROT ya limita el ángulo de ataque.</p><p>Para volar el simulador, abre esta página en una computadora.</p></div>
+  <div class="ewd"><div class="ew"><div id="eng"></div><div id="al" role="log" aria-label="Avisos del ECAM" tabindex="0"></div></div><div class="mst"><button class="k" id="clr" type="button" title="Ocultar avisos">CLR</button><button class="k" id="rcl" type="button" title="Recuperar avisos ocultos que siguen activos">RCL</button></div></div>
+  <div class="stk"><div class="gs"><div class="lb"><span>Palanca</span></div><div class="pad" id="pad" tabindex="0" role="application" aria-label="Palanca. Flecha abajo jala y sube la nariz; flecha arriba empuja; izquierda y derecha alabean"><svg viewBox="0 0 188 188"><path d="M15 33V15H33M155 15h18V33M173 155v18H155M33 173H15V155M94 46v96M46 94h96M90 70h8M90 118h8M70 90v8M118 90v8"/><text x="94" y="24">empujar</text><text x="94" y="173">jalar</text><line id="kl" class="lv" x1="94" y1="94"/><path id="knob" class="lv" d="M-16 0H-5M5 0H16M0-16V-5M0 5V16M-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0"/></svg></div></div>
+   <div class="gs thr"><div class="lb"><span>Empuje</span><span id="tl"></span></div><div class="qd"><input id="thr" type="range" min="0" max="1" step="0.01" aria-label="Empuje"><ol id="tz" aria-hidden="true"></ol></div></div></div>
+  <div class="gs ped"><div class="row" id="fl"><span class="lb">Flaps</span></div><div class="row" id="gr"><span class="lb" id="gl">Tren</span></div><div class="row" id="en"><span class="lb">Motores</span></div><div class="wx" id="cli"></div></div>
+ </div>
+</div></section>
+
+<main>
+<section class="sec"><div class="wrap"><h2>Las mismas manos, otra ley</h2><p class="sub">Motores en ralentí y la palanca un poco jalada durante 45 segundos. El mismo núcleo calcula la gráfica al abrir la página.</p>
+ <div class="scr vs"><svg class="plot" id="cmp" role="img" aria-label="Gráfica del ángulo de ataque en ley normal y en ley directa"></svg><div id="big"></div></div>
+ <div id="law"></div></div></section>
+
+<section class="sec" id="fal"><div class="wrap"><h2>Cuando algo falla</h2><p class="sub">Cada tecla inyecta una falla en la cabina de arriba. Los efectos salen de volarlas una por una contra el mismo vuelo sin falla.</p>
+ <div id="fs"></div><div id="ino"></div>
+ <div class="scr mini"><span id="m1"></span><span id="m2"></span><span id="m3"></span><div><button class="k" id="qt" type="button">Quitar fallas</button><button class="k" id="ver" type="button">Ver la cabina</button></div></div></div></section>
+
+<section class="sec" id="qf"><div class="wrap"><h2>El vuelo que lo inspiró</h2><div class="qg"><div><p>El 7 de octubre de 2008, el A330 del vuelo QF72 de Qantas iba en crucero a 37,000 pies. Una unidad de datos de aire mandó ángulos de ataque falsos y la computadora de vuelo bajó la nariz. Hubo más de cien personas heridas y ninguna muerte. El escenario QF72 reproduce la idea central, no el vuelo: un dato falso convence a una protección que funciona bien.</p><p><a href="https://www.atsb.gov.au/publications/investigation_reports/2008/aair/ao-2008-070" target="_blank" rel="noopener">Investigación AO-2008-070 de la ATSB</a></p></div>
+ <figure class="scr"><svg class="plot" id="qfc" role="img" aria-label="Gráfica del escenario QF72: el sensor salta a 20 grados y el elevador baja 25"></svg><figcaption>Física congelada a 180 kt. Al segundo 4, el sensor informa 20° falsos.</figcaption></figure></div></div></section>
+
+<section class="sec" id="cod"><div class="wrap"><h2>El código</h2><p class="sub">Versión {{VERSION}}. Los cuatro primeros archivos son los que corren en esta página.</p><p class="sub" id="cerr" role="status"></p><div id="arc"></div>
+ <h3 id="lmt">Lo que simplifica</h3><dl class="lim" id="lim"></dl></div></section>
+</main>
+<footer><div class="wrap"><p>Proyecto educativo de Santiago Quintana Moreno. No sirve para entrenamiento y no tiene relación con Airbus.</p><p><a href="https://github.com/SantiQ0905/Airbus_SysSim" target="_blank" rel="noopener">Repositorio en GitHub</a></p></div></footer>
+<div class="vw" id="vw" hidden role="dialog" aria-modal="true" aria-labelledby="vt"><div class="vb"><button class="k" id="vx" type="button">Cerrar</button><b id="vt"></b><select id="vs" aria-label="Ir a una parte"></select></div><pre id="vc" tabindex="0"></pre></div>
+
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+const FN='adr1_fail elac1_fail elac2_fail sec1_fail elevator_jam aileron_jam overspeed_sensor_bad alpha_floor_fail trim_runaway green_hyd_fail blue_hyd_fail yellow_hyd_fail total_electrical_fail partial_electrical_fail pitot_blocked eng1_n1_sensor_fail eng1_n2_sensor_fail eng1_egt_sensor_fail eng2_n1_sensor_fail eng2_n2_sensor_fail eng2_egt_sensor_fail eng1_vibration_high eng2_vibration_high eng1_oil_pressure_low eng2_oil_pressure_low eng1_compressor_stall eng2_compressor_stall gen1_fail gen2_fail apu_gen_fail bat1_fail bat2_fail ac_bus1_fail ac_bus2_fail rat_deployed rat_fault green_eng1_pump_fail blue_elec_pump_fail yellow_eng1_pump_fail green_reservoir_low blue_reservoir_low yellow_reservoir_low elevator_left_actuator_fail elevator_right_actuator_fail aileron_left_actuator_fail aileron_right_actuator_fail'.split(' ');
+const OK='ias aoa nz alt vs mach tat pitch roll hdg elev ail law elac1 elac2 sec1 sec2 sec3 aprot afloor hsp n1 n2 egt ff vls vmax gd buss bpmin bpmax btmin btmax gear gt wow phase hg hb hy mw mc trim'.split(' ');
+const LAWE=['normal','alterna','directa'];
+const I={pitch:0,roll:1,thr:2,fl:3,sb:4,spd:7,hdg:8,alt:9,vs:10,ath:11,tspd:12,thdg:13,talt:14,tvs:15,wind:16,wdir:17,turb:18,shear:19,ovr:20,e1:21,e2:22};
+const SEN={ias:0,aoa:1,alt:2,vs:3,mach:4,pitch:5,roll:6,hdg:7};
+const dec=new TextDecoder(),ABI=1;
+let MOD=null;
+function make(sc){const x=new WebAssembly.Instance(MOD,{wasi_snapshot_preview1:new Proxy({},{get:()=>()=>0})}).exports;x._initialize();if(x.abi_version()!==ABI)throw new Error('sim.wasm y la página son de versiones distintas');x.reset(sc);const o={};
+ const s={x,f:new Set(),o,get in(){return new Float32Array(x.memory.buffer,x.in_ptr(),x.in_count())},read(){const a=new Float32Array(x.memory.buffer,x.out_ptr(),OK.length);OK.forEach((k,i)=>o[k]=a[i]);return o},
+  fault(n,v){new Uint8Array(x.memory.buffer,x.faults_ptr(),FN.length)[FN.indexOf(n)]=v?1:0;v?s.f.add(n):s.f.delete(n)},
+  text(){const [c,...r]=dec.decode(new Uint8Array(x.memory.buffer,x.txt_ptr(),x.txt_len())).split('\n');return{call:c,al:r.filter(Boolean).map(l=>{const[id,lv,ac,ak,t,...ax]=l.split('\t');return{id:+id,lv:+lv,ak:ak==='1',t,ax}})}},
+  sen(k,v){x.set_sensor(SEN[k],v)},run(t){for(let i=0;i<t*60;i++)x.step(1/60);return s.read()}};s.read();return s}
+
+/* escenarios */
+const ap=s=>{const n=s.in;n[I.spd]=n[I.hdg]=n[I.alt]=n[I.ath]=1;n[I.tspd]=250;n[I.talt]=10000};
+const ESC=[
+ {b:'Vuelo libre',t:'Crucero a 10,000 pies',k:'El piloto automático mantiene velocidad, rumbo y altitud.',s:['Mueve la palanca más de la mitad: el piloto automático se desconecta y vuelas a mano.','Prueba flaps, tren y empuje: cada uno cambia la resistencia.','Inyecta una falla más abajo y mira cómo cambia la ley de control.'],w:(o,n)=>n[I.alt]||n[I.hdg]?0:n[I.fl]||o.gear?2:1,i(){const s=make(1);ap(s);return s}},
+ {b:'Protección',t:'Jalar de más en ley normal',k:'Motores en ralentí y palanca jalada. La protección cuida el ángulo de ataque, no la energía.',s:['La nariz sube, la velocidad cae y el ángulo de ataque crece.','La protección espera a bajar de 200 kt. Mientras, el ángulo pasa de 14°.','Aparece A.PROT: el PRIM reduce tu orden y el ángulo se asienta cerca de 12°.','La velocidad sigue cayendo, hasta unos 71 kt. Para salir, empuja la palanca y da empuje.'],w:(o,n,t)=>o.aprot?t>30?3:2:o.aoa>8?1:0,i(){const s=make(1);s.in[I.thr]=0;s.in[I.pitch]=.12;return s}},
+ {b:'Sin protección',t:'La misma maniobra en ley directa',k:'Sin los dos ELAC, lo que pides es lo que obtienes.',s:['El PFD muestra DIRECT LAW y el ECAM pide aterrizar pronto.','Nada detiene la nariz: llega a 30°.','Debajo de 160 kt entra A.FLOOR y pone los motores a tope.','Al segundo 26 aparece STALL. Empuja la palanca para salir.'],w:(o,n,t)=>TX.al.some(a=>a.id===300)?3:o.afloor?2:o.pitch>10?1:0,i(){const s=make(1);s.in[I.thr]=0;s.in[I.pitch]=.12;s.fault('elac1_fail',1);s.fault('elac2_fail',1);return s}},
+ {b:'QF72',t:'Un sensor que miente',k:'La física está congelada: solo se mueven los datos y la respuesta del PRIM.',s:['El avión vuela nivelado a 180 kt, con 3° de ataque.','A los 4 segundos el sensor informa 20°. Es falso.','La protección le cree y manda el elevador 25° abajo.','El sistema funciona como se diseñó; el dato es el que está mal.'],w:(o,n,t)=>t<4?0:t<7?1:t<12?2:3,i(){const s=make(1);s.in[I.ovr]=1;s.sen('ias',180);s.tick=t=>s.sen('aoa',t>4?20:3);return s}},
+ {b:'Compensador loco',t:'Trim fuera de control',k:'El compensador sube medio grado por segundo por su cuenta, hasta 4°.',s:['Aparece PITCH TRIM RUNAWAY.','La nariz sube hasta 30° aunque no toques nada.','Debajo de 200 kt entra la protección alpha y la baja poco a poco.','Repite y empuja la palanca antes. O quita un ELAC: nadie baja la nariz y aparece STALL.'],w:(o,n,t)=>o.aprot?t>60?3:2:o.pitch>10?1:0,i(){const s=make(1);s.fault('trim_runaway',1);return s}},
+ {b:'Aproximación',t:'Del aviso de mil pies al suelo',k:'Descenso a 700 pies por minuto, 140 kt, CONF FULL y tren abajo. Dura cerca de minuto y medio.',s:['El GPWS canta 1000, 500, 400, 300, 200, 100, 50, 40, 30, 20 y 10.','Entre 20 y 10 pies destella RETARD: quita potencia.','Si bajas a más de 1,500 pies por minuto, cambia a PULL UP.'],w:o=>o.vs<-1500?2:o.alt<=120?1:0,i(){const s=make(1),n=s.in;n[I.fl]=4;s.x.gear(1);s.run(10.2);s.sen('alt',1090);s.sen('ias',140);s.sen('vs',-700);s.sen('pitch',-2.9);s.sen('aoa',3);n[I.vs]=n[I.spd]=n[I.ath]=1;n[I.tvs]=-700;n[I.tspd]=140;return s}},
+ {b:'Un motor',t:'Falla del motor 2',k:'El empuje queda de un solo lado.',s:['El avión se inclina hacia el motor apagado y gira, hasta 67° de alabeo.','El ECAM muestra ENG 2 FAIL y sus pasos.','Corrige con la palanca, o enciende HDG: el piloto automático sostiene el rumbo.'],w:(o,n,t)=>t<4?0:t<12?1:2,i(){const s=make(1);s.in[I.e2]=0;return s}}
+];
+let S,cur=0,T=0,stp=0,pau=matchMedia('(prefers-reduced-motion:reduce)').matches,x4=false,vis=true,TX={call:'',al:[]};
+const MB=matchMedia('(max-width:720px),(max-height:500px) and (pointer:coarse)');
+function load(i){cur=i;S=ESC[i].i();T=0;if(S.tick)S.tick(0);S.x.step(1e-4);S.read();TX=S.text();const e=ESC[i];document.querySelectorAll('#esc button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j));$('ht').textContent=e.t;$('hp').textContent=e.k;stp=0;trend=0;li=null;story();sync();paint()}
+const story=()=>{const e=ESC[cur].s;$('hist').innerHTML=`<i aria-hidden="true">${e.map((x,j)=>`<b${j<=stp?' class="on"':''}></b>`).join('')}</i><p>${e[stp]}</p>`};
+$('esc').innerHTML=ESC.map(e=>`<button class="k" type="button">${e.b}</button>`).join('');
+$('esc').onclick=e=>{const b=e.target.closest('button');if(b){pau=false;load([...$('esc').children].indexOf(b))}};
+
+/* Exterior: cielo y luces de tierra detras del cristal. Usa el cabeceo, el alabeo, la altitud y la velocidad del nucleo */
+const sk=$('sky'),q=sk.getContext('2d'),LI=[];{let r=7;const R=()=>(r=r*16807%2147483647)/2147483647;for(let i=0;i<110;i++){const x=(R()-.5)*90,z=R()*40,a=R()*3.1,n=8+R()*16|0;for(let j=0;j<n;j++)LI.push([x+Math.cos(a)*j*.7+R()*.2,z+Math.sin(a)*j*.7,.35+R()*.65])}}
+let trip=0;
+function sky(d){const w=sk.clientWidth,h=sk.clientHeight,o=S.o,sm=w<=720;if(sk.width!==w||sk.height!==h){sk.width=w;sk.height=h}
+ trip=(trip+d*o.ias*.006)%40;const y=(sm?h*.32:79)+o.pitch*(sm?5:o.pitch<0?1.5:7),W=w+h,f=w*.5,al=.5+cl(o.alt/10000,0,2)*1.1;
+ q.setTransform(1,0,0,1,0,0);q.translate(w/2,sm?h*.32:79);q.rotate(-o.roll*Math.PI/180);q.translate(0,y-(sm?h*.32:79));
+ let G=q.createLinearGradient(0,-520,0,0);[[0,'#040a1b'],[.45,'#081736'],[.84,'#0d2a5a'],[.96,'#1b4a86'],[1,'#427fbe']].forEach(s=>G.addColorStop(...s));q.fillStyle=G;q.fillRect(-W,-2200,2*W,2200);
+ G=q.createLinearGradient(0,0,0,420);[[0,'#17335f'],[.12,'#0b1c3b'],[1,'#040a18']].forEach(s=>G.addColorStop(...s));q.fillStyle=G;q.fillRect(-W,0,2*W,2200);q.fillStyle='#6fa6dc';q.fillRect(-W,-.5,2*W,1);
+ q.fillStyle='#ffe9c4';for(const[x,z0,b]of LI){const z=(z0-trip+40)%40+.6,sx=f*x/z,sy=70*al*4/z;if(sy>h||Math.abs(sx)>W)continue;q.globalAlpha=b*Math.min(1,(41-z)/12)*.9;const s=z<6?2:1;q.fillRect(sx,sy+3,s,s)}q.globalAlpha=1}
+
+/* PFD */
+const cv=$('pfd'),g=cv.getContext('2d'),css=getComputedStyle(document.documentElement),K=Object.fromEntries('g c a r warn sky earth tape yel'.split(' ').map(n=>[n,css.getPropertyValue('--'+n).trim()]));K.w='#fff';K.k='#000';K.l='#59636f';K.m='#a9b4c0';
+const FMA=['NORMAL','ALTN LAW','DIRECT LAW'];let trend=0,li=null;
+function pfd(){const o=S.o,n=S.in,cw=cv.clientWidth,px=Math.max(1,Math.round(cw*Math.min(3,devicePixelRatio||1)));if(!cw)return;if(cv.width!==px)cv.width=cv.height=px;
+ /* Reticula de 480. R lleva una coordenada al pixel fisico; t1 y t2 son trazos de 1 y 2 px de pantalla */
+ const k=px/480,R=v=>Math.round(v*k)/k,t1=Math.max(1,Math.round(px/cw))/k,t2=2*t1;
+ const F=(n,m)=>g.font=`400 ${n}px ${m?"'B612 Mono',monospace":'B612,sans-serif'}`,tx=(t,x,y,c,al='left')=>{g.fillStyle=c;g.textAlign=al;g.fillText(t,x,R(y)+.5)};
+ const hl=(c,x,y,w,t=t1)=>{g.fillStyle=c;g.fillRect(R(x),R(y)-R(t/2),R(w),t)},vl=(c,x,y,h,t=t1)=>{g.fillStyle=c;g.fillRect(R(x)-R(t/2),R(y),t,R(h))},path=(c,t,p,fill)=>{g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));if(fill){g.closePath();g.fillStyle=fill;g.fill()}g.strokeStyle=c;g.lineWidth=t;g.stroke()};
+ const box=(x,y,w,h)=>{g.fillStyle=K.yel;g.fillRect(R(x),R(y),R(w),R(h));g.fillStyle=K.k;g.fillRect(R(x)+t2,R(y)+t2,R(w)-2*t2,R(h)-2*t2)};
+ g.setTransform(k,0,0,k,0,0);g.textBaseline='middle';g.fillStyle=K.k;g.fillRect(0,0,480,480);
+ if(S.f.has('total_electrical_fail')||S.f.has('partial_electrical_fail')){F(38);tx('UNRELIABLE',240,222,K.r,'center');F(15);tx('ELEC FAULT',240,262,K.a,'center');tx('USE STANDBY INSTRUMENTS',240,284,K.a,'center');return}
+ /* FMA: cinco columnas iguales */
+ for(const x of[96,192,288,384])vl(K.l,x,12,46);F(14);const M=(c,r,t,l)=>tx(t,48+96*c,r?46:23,l,'center');
+ M(0,0,n[I.ath]?(n[I.spd]?'SPEED':'A/THR'):'MAN THR',n[I.ath]?K.g:K.w);if(o.afloor)M(0,1,'A.FLOOR',K.a);if(n[I.alt]||n[I.vs])M(1,0,n[I.alt]?'ALT':'V/S',K.g);if(o.hsp)M(1,1,'HI SPD',K.a);if(n[I.hdg])M(2,0,'HDG',K.g);
+ M(3,0,FMA[o.law],o.law?K.a:K.g);if(o.aprot)M(3,1,'A.PROT',K.a);M(4,0,'AoA',K.w);F(16);M(4,1,o.aoa.toFixed(1)+'°',o.aoa>12?K.r:o.aoa>8?K.a:K.g);
+ const cx=236,cy=238,r=136,hw=112,pp=6.6,y0=110,y1=366,D=Math.PI/180;
+ /* Horizonte: circulo cortado a los lados */
+ g.save();g.beginPath();g.rect(cx-hw,cy-r,2*hw,2*r);g.clip();g.beginPath();g.arc(cx,cy,r,0,7);g.clip();g.translate(cx,cy);g.rotate(-o.roll*D);g.translate(0,R(o.pitch*pp));g.fillStyle=K.sky;g.fillRect(-400,-900,800,900);g.fillStyle=K.earth;g.fillRect(-400,0,800,900);hl(K.w,-400,0,800,t2);F(13);
+ for(let p=-60;p<=60;p++){const v=p*2.5;if(!p||Math.abs(v-o.pitch)>17)continue;const w=p%4?p%2?7:15:34;hl(K.w,-w,-v*pp,2*w,t2);if(!(p%4)){tx(Math.abs(v),-w-7,-v*pp,K.w,'right');tx(Math.abs(v),w+7,-v*pp,K.w)}}
+ g.restore();g.save();g.translate(cx,cy);for(const a of[-45,-30,-20,-10,10,20,30,45]){g.save();g.rotate(a*D);g.fillStyle=K.w;g.fillRect(-t1,-r-(a%30?7:11),t2,a%30?6:10);g.restore()}
+ path(K.yel,t1,[[0,-r-1],[-7,-r-12],[7,-r-12]],K.yel);g.save();g.rotate(-cl(o.roll,-67,67)*D);path(K.yel,t2,[[0,-r+3],[-8,-r+15],[8,-r+15],[0,-r+3],[-8,-r+15]]);g.restore();
+ if(o.ias>60){const y=R(cl((o.pitch-Math.atan2(o.vs/60,o.ias*1.688)*57.3)*pp,-r+12,r-12));g.strokeStyle=K.g;g.lineWidth=t2;g.beginPath();g.arc(0,y,7,0,7);g.stroke();hl(K.g,-21,y,14,t2);hl(K.g,7,y,14,t2);vl(K.g,0,y-15,8,t2)}
+ for(const s of[-1,1])path(K.yel,t2,[[s*104,-4],[s*64,-4],[s*64,13],[s*72,13],[s*72,4],[s*104,4],[s*104,-4],[s*64,-4]],K.k);g.restore();box(cx-5,cy-5,10,10);
+ /* Velocidad, o BUSS si el dato no es confiable */
+ if(o.buss){F(15);tx('BUSS',48,y0+12,K.a,'center');[['PITCH',o.pitch,o.bpmin,o.bpmax,'°',1],['THR',n[I.thr]*100,o.btmin*100,o.btmax*100,'%',0]].forEach(([l,v,a,b,u,d],i)=>{const y=y0+58+i*108,ok=v>=a-2&&v<=b+2;F(13);tx(l,48,y,K.w,'center');F(19);tx(v.toFixed(d)+u,48,y+25,ok?K.g:K.r,'center');F(13,1);tx(a.toFixed(0)+' a '+b.toFixed(0),48,y+50,K.w,'center')})}
+ else{const s=2.2,Y=v=>cy-(v-o.ias)*s;g.save();g.beginPath();g.rect(14,y0,92,y1-y0);g.clip();g.fillStyle=K.tape;g.fillRect(14,y0,56,y1-y0);F(14,1);for(let v=Math.max(0,Math.floor((o.ias-70)/10)*10);v<o.ias+70;v+=10){hl(K.w,63,Y(v),7);if(!(v%20))tx(String(v).padStart(3,'0'),57,Y(v),K.w,'right')}
+  g.fillStyle=K.a;g.fillRect(R(73),R(Y(o.vls)),t2,400);g.fillStyle=K.r;g.fillRect(R(73),R(Y(o.vls-10)),3*t1,400);for(let v=o.vmax;v<o.vmax+150;v+=8)g.fillRect(R(73),R(Y(v)-7),3*t1,R(8));
+  if(Math.abs(trend)>3){const y=cl(Y(o.ias+trend),y0+3,y1-3);path(K.yel,t2,[[96,cy],[96,y]]);path(K.yel,t2,[[92,y+(trend>0?6:-6)],[96,y],[100,y+(trend>0?6:-6)]])}
+  if(n[I.spd]){const y=cl(Y(n[I.tspd]),y0+8,y1-8);path(K.c,t2,[[72,y],[86,y-7],[86,y+7],[72,y],[86,y-7]])}g.restore();vl(K.w,70,y0,y1-y0);hl(K.w,14,y0,72);hl(K.w,14,y1,72);box(10,cy-15,58,30);F(20,1);tx(String(Math.round(o.ias)).padStart(3,'0'),59,cy,K.g,'right')}
+ F(14);tx('M'+o.mach.toFixed(3).slice(1),14,386,K.g);
+ /* Altitud: numero cada 500 pies, marca cada 100 */
+ {const s=.2,Y=v=>cy-(v-o.alt)*s;g.save();g.beginPath();g.rect(384,y0,54,y1-y0);g.clip();g.fillStyle=K.tape;g.fillRect(384,y0,54,y1-y0);F(14,1);for(let v=Math.max(0,Math.floor((o.alt-700)/100)*100);v<o.alt+700;v+=100){hl(K.w,384,Y(v),v%500?6:10);if(!(v%500))tx(String(v/100).padStart(3,'0'),400,Y(v),K.w)}if(o.alt<700){g.fillStyle=K.r;g.fillRect(384,R(Y(0)),54,400)}if(n[I.alt]){const y=cl(Y(n[I.talt]),y0+8,y1-8);path(K.c,t2,[[384,y-12],[391,y-12],[391,y-5],[385,y],[391,y+5],[391,y+12],[384,y+12]])}g.restore();vl(K.w,384,y0,y1-y0);hl(K.w,378,y0,60);hl(K.w,378,y1,60);box(372,cy-15,76,30);F(20,1);tx(Math.round(o.alt),442,cy,K.g,'right')}
+ /* Velocidad vertical */
+ g.beginPath();[[454,y0],[466,y0],[474,y0+54],[474,y1-54],[466,y1],[454,y1]].forEach(([x,y],i)=>i?g.lineTo(R(x),R(y)):g.moveTo(R(x),R(y)));g.closePath();g.fillStyle=K.tape;g.fill();for(const v of[-6,-4,-2,-1,1,2,4,6])hl(K.w,454,cy-v*19,v%2?4:7);hl(K.yel,452,cy,10,t2);const vc=Math.abs(o.vs)>4500?K.a:K.g;path(vc,t2,[[474,cy],[456,R(cy-cl(o.vs/6000,-1,1)*114)]]);F(14,1);tx((o.vs<0?'−':'+')+String(Math.abs(Math.round(o.vs/100))*100).padStart(4,'0'),474,386,vc,'right');
+ /* Rumbo */
+ g.save();g.beginPath();g.rect(cx-hw,400,2*hw,30);g.clip();g.fillStyle=K.tape;g.fillRect(cx-hw,400,2*hw,30);F(14,1);const hd=o.hdg,hx=v=>cx+(v-hd)*5;for(let v=Math.floor(hd/5)*5-25;v<=hd+28;v+=5){vl(K.w,hx(v),400,v%10?5:8);if(!(v%10))tx(String(((v%360)+360)%360/10).padStart(2,'0'),hx(v),419,K.w,'center')}if(n[I.hdg]){const x=cl(hx(hd+((n[I.thdg]-hd+540)%360-180)),cx-hw+7,cx+hw-7);g.restore();g.save();path(K.c,t2,[[x,398],[x-6,388],[x+6,388],[x,398],[x-6,388]])}g.restore();hl(K.w,cx-hw,400,2*hw);vl(K.yel,cx,384,24,t2);
+ hl(K.l,14,444,460);[['ELEV',14,o.elev,'elevator_jam'],['AIL',138,o.ail,'aileron_jam'],['TRIM',254,o.trim],['G',392,o.nz]].forEach(([l,x,v,f])=>{F(13);tx(l,x,462,K.m);const w=g.measureText(l).width;F(14);tx(l==='G'?v.toFixed(2):(v<-.04?'−':'+')+Math.abs(v).toFixed(1)+'°',x+w+7,462,f&&S.f.has(f)?K.a:K.w)});
+ if(TX.call){const c=TX.call,h=/PULL|WIND/.test(c);if(!(c==='PULL UP'&&(T*4|0)%2)){F(h?32:26);const w=g.measureText(c).width+32;g.fillStyle=K.k;g.fillRect(R(cx-w/2),R(cy-94),R(w),44);tx(c,cx,cy-72,h?K.r:c==='RETARD'?K.a:K.g,'center')}}}
+
+/* ECAM y controles */
+let lastAl='';
+/* E/WD: arcos de N1 y EGT. Un solo juego de datos para los dos motores, igual que en el nucleo */
+const AX=[68,240],A0=160,AS=220,at=(cx,cy,r,a)=>[cx+r*Math.cos(a*Math.PI/180),cy+r*Math.sin(a*Math.PI/180)].map(v=>v.toFixed(2)).join(' '),AR0=(cx,cy,r,a,b)=>`M${at(cx,cy,r,a)}A${r} ${r} 0 ${b-a>180?1:0} 1 ${at(cx,cy,r,b)}`,
+ dial=(id,cy,r,red,tk)=>AX.map(x=>`<path class="dial" d="${AR0(x,cy,r,A0,A0+AS)}"/><path class="dial red" d="${AR0(x,cy,r-1.5,A0+AS*red,A0+AS)}"/><path class="dial" d="${tk.map(([f])=>`M${at(x,cy,r,A0+AS*f)}L${at(x,cy,r-5,A0+AS*f)}`).join('')}"/>${tk.map(([f,t])=>t?`<text x="${at(x,cy,r-13,A0+AS*f).split(' ')[0]}" y="${+at(x,cy,r-13,A0+AS*f).split(' ')[1]+4}" text-anchor="middle" font-size="11">${t}</text>`:'').join('')}<path class="ndl" data-n="${id}" d="M${x+r*.3} ${cy}H${x+r+5}" data-x="${x}" data-y="${cy}"/><text class="d" data-v="${id}" x="${x}" y="${cy+37}" text-anchor="middle" font-size="20"></text>`).join('');
+const mid=(y,a,b)=>`<text x="154" y="${y}" text-anchor="middle">${a}</text><text class="cy" x="154" y="${y+16}" text-anchor="middle" font-size="12">${b}</text>`,num=(id,y,a,b)=>AX.map(x=>`<text class="d" data-v="${id}" x="${x+24}" y="${y}" text-anchor="end" font-size="14"></text>`).join('')+`<text x="151" y="${y}" text-anchor="end">${a}</text><text class="cy" x="157" y="${y}" font-size="12">${b}</text>`;
+const CP=[['ELAC',[['1','elac1'],['2','elac2']],0,38],['SEC',[['1','sec1'],['2','sec2'],['3','sec3']],102,132],['HYD',[['G','hg'],['B','hb'],['Y','hy']],207,240]];
+$('eng').innerHTML=`<svg viewBox="0 0 308 318" role="img" aria-label="Motores: N1, EGT, N2 y combustible. Computadoras de vuelo e hidráulica disponibles">${dial('n1',58,50,100/110,[[0],[50/110,'5'],[100/110,'10']])}${mid(54,'N1','%')}${dial('egt',164,50,.8,[[0],[.5],[1]])}${mid(160,'EGT','°C')}${num('n2',230,'N2','%')}${num('ff',250,'FF','kg/h')}<text x="1" y="280">FLAPS</text><text id="ef" x="50" y="280"></text><text x="240" y="280" text-anchor="end">L/G</text><text id="eg" x="248" y="280"></text>`+CP.map(([l,a,x,bx])=>`<text x="${x+1}" y="310">${l}</text>`+a.map(([t,k],i)=>`<g data-k="${k}"><rect class="bx" x="${bx+.5+i*23}" y="295.5" width="20" height="19"/><text x="${bx+10.5+i*23}" y="310" text-anchor="middle"></text></g>`.replace('></text>',`>${t}</text>`)).join('')).join('')+'</svg>';
+const EV=[...$('eng').querySelectorAll('[data-v]')],EN=[...$('eng').querySelectorAll('[data-n]')],EK=[...$('eng').querySelectorAll('[data-k]')];
+function eng(o,n){const hot={n1:o.n1>100,egt:o.egt>800},tx={n1:o.n1.toFixed(1),egt:o.egt.toFixed(0),n2:o.n2.toFixed(1),ff:o.ff.toFixed(0)},fr={n1:o.n1/110,egt:o.egt/1000};
+ EV.forEach(e=>{e.textContent=tx[e.dataset.v];e.setAttribute('class','d '+(hot[e.dataset.v]?'re':'gr'))});EN.forEach(e=>{const k=e.dataset.n;e.setAttribute('transform',`rotate(${(A0+AS*cl(fr[k],0,1)).toFixed(1)} ${e.dataset.x} ${e.dataset.y})`);e.setAttribute('class',hot[k]?'ndl re':'ndl')});
+ EK.forEach(e=>{const c=o[e.dataset.k]>.5?'gr':'am';e.firstChild.setAttribute('class','bx '+(c==='am'?c:''));e.lastChild.setAttribute('class',c)});
+ $('ef').textContent=['CLEAN','CONF 1','CONF 2','CONF 3','FULL'][n[I.fl]];$('ef').setAttribute('class','gr');$('eg').textContent=['UP','DOWN','TRANSIT'][o.gear];$('eg').setAttribute('class',o.gear===2?'am':'gr')}
+/* Aviso con sus pasos a la izquierda; estado y LAND ASAP a la derecha */
+const act=x=>{const m=x.match(/^[*\s]*(.+?)\s*\.{3,}\s*(.+)$/);return m?`<div class="ac cy"><span>${esc(m[1])}</span><u></u><span>${esc(m[2])}</span></div>`:`<div class="ac cy">${esc(x.replace(/^[*\s]+/,''))}</div>`};
+function paint(d=0){const o=S.o,n=S.in;pfd();sky(d);eng(o,n);
+ const by=l=>TX.al.filter(a=>a.lv===l),w=by(2),c=by(1),m=by(0),asap=l=>l.some(a=>a.ax.some(x=>/LAND ASAP/.test(x)));
+ const h='<div>'+[...w,...c].map(a=>`<div class="${a.lv>1?'re':'am'}">${esc(a.t)}</div>`+a.ax.filter(x=>!/LAND ASAP/.test(x)).map(act).join('')).join('')+'</div><div>'+(asap(w)?'<div class="re">LAND ASAP</div>':asap(c)?'<div class="am">LAND ASAP</div>':'')+m.map(a=>`<div class="gr">${esc(a.t)}</div>`).join('')+'</div>';if(h!==lastAl){$('al').innerHTML=h;lastAl=h}
+ $('mw').className='gs '+(o.mw?'w ':'')+(o.mc?'c':'');
+ const th=n[I.thr],z=TZ.findLastIndex(([v])=>th>=v-1e-4);$('tl').textContent=n[I.ath]?'A/THR':TZ[z][1];[...$('tz').children].forEach((e,i)=>e.classList.toggle('on',i===z&&!n[I.ath]));$('gl').textContent=o.gear===2?'Tren: en tránsito':'Tren';GR.forEach((b,i)=>b.setAttribute('aria-pressed',o.gear===i));
+ const x=94+n[I.roll]*79,y=94+n[I.pitch]*79;$('knob').setAttribute('transform',`translate(${x} ${y})`);$('kl').setAttribute('x2',x);$('kl').setAttribute('y2',y);
+ const p=Math.max(stp,ESC[cur].w(o,n,T));if(p!==stp){stp=p;story()}
+ $('m1').innerHTML=`Ley <b class="${o.law?'am':'gr'}">${LAWE[o.law]}</b>`;$('m2').textContent=`${Math.round(o.ias)} kt   ${Math.round(o.alt)} ft   ${o.pitch.toFixed(0)}°`;$('m3').textContent=S.f.size+(S.f.size===1?' falla activa':' fallas activas');}
+const btn=(id,l,pr)=>`<button class="k" type="button" data-i="${id}"${pr!==undefined?` aria-pressed="${pr}"`:''}>${l}</button>`,TZ=[[0,'IDLE'],[.2,'LOW'],[.4,'CLIMB'],[.7,'MAX'],[.9,'TOGA']];
+$('tz').innerHTML=TZ.map(([v,t])=>`<li style="bottom:${v*100}%">${t}</li>`).join('');
+$('fl').innerHTML+=['0','1','2','3','FULL'].map((t,i)=>btn(i,t,false)).join('');$('gr').innerHTML+=btn(0,'Arriba',false)+btn(1,'Abajo',false);$('en').innerHTML+=btn(21,'1',true)+btn(22,'2',true);const GR=[...document.querySelectorAll('#gr button')];
+const FC=[['spd','tspd','SPD','kt',5,100,350,'ias'],['hdg','thdg','HDG','°',10,0,359,'hdg'],['alt','talt','ALT','ft',500,0,45000,'alt'],['vs','tvs','V/S','fpm',100,-6000,6000,'vs']];
+$('fcu').innerHTML=FC.map(([m,t,l,u],i)=>`<div><button class="k md" type="button" data-m="${i}" aria-pressed="false">${l}</button><button class="k pm" type="button" data-d="${i}" data-s="-1" aria-label="Bajar ${l}">−</button><div class="q"><b id="q${i}" style="font-weight:400"></b><span>${u}</span></div><button class="k pm" type="button" data-d="${i}" data-s="1" aria-label="Subir ${l}">+</button></div>`).join('')+`<div class="last"><button class="k" id="ath" type="button" aria-pressed="false">A/THR</button><button class="k" id="apo" type="button">AP OFF</button></div>`;
+const CL=[['turb','Turbulencia',0,1,.01,''],['shear','Cizalladura',0,1,.01,'']];
+$('cli').innerHTML=CL.map(([k,l,a,b,s])=>`<label class="sld"><span>${l}</span><output id="o-${k}"></output><input type="range" id="c-${k}" min="${a}" max="${b}" step="${s}"></label>`).join('');
+function sync(){const n=S.in;$('thr').value=n[I.thr];document.querySelectorAll('#fl button').forEach((b,i)=>b.setAttribute('aria-pressed',n[I.fl]===i));document.querySelectorAll('#en button').forEach(b=>{const on=n[+b.dataset.i]>.5;b.setAttribute('aria-pressed',on);b.innerHTML=b.dataset.i-20+(on?'':' OFF');b.setAttribute('aria-label','Motor '+(b.dataset.i-20))});
+ FC.forEach(([m,t,l,u],i)=>{document.querySelector(`[data-m="${i}"]`).setAttribute('aria-pressed',n[I[m]]>.5);$('q'+i).textContent=n[I[m]]>.5?String(Math.round(n[I[t]])).padStart(m==='hdg'?3:1,'0'):'---'});$('ath').setAttribute('aria-pressed',n[I.ath]>.5);CL.forEach(([k,,,,s,u])=>{$('c-'+k).value=n[I[k]];$('o-'+k).textContent=(s<1?n[I[k]].toFixed(2):Math.round(n[I[k]]))+u});
+ $('pau').setAttribute('aria-pressed',pau);$('pau').textContent=pau?'Seguir':'Pausa';$('x4').setAttribute('aria-pressed',x4);document.querySelectorAll('#fs button').forEach(b=>b.setAttribute('aria-pressed',S.f.has(b.dataset.f)))}
+const still=()=>{if(pau){S.x.step(1e-4);S.read();TX=S.text();sync();paint()}};
+$('fl').onclick=e=>{const b=e.target.closest('button');if(b){S.in[I.fl]=+b.dataset.i;sync();still()}};
+$('gr').onclick=e=>{const b=e.target.closest('button');if(b){S.x.gear(+b.dataset.i);still()}};
+$('en').onclick=e=>{const b=e.target.closest('button');if(b){const i=+b.dataset.i;S.in[i]=S.in[i]>.5?0:1;sync();still()}};
+$('fcu').onclick=e=>{const b=e.target.closest('button');if(!b)return;const n=S.in,o=S.o;if(b.dataset.m){const[m,t,,,,,,k]=FC[b.dataset.m];n[I[m]]=n[I[m]]>.5?0:1;if(n[I[m]])n[I[t]]=Math.round(o[k]);if(n[I.alt]||n[I.vs])n[I.pitch]=0;if(n[I.hdg])n[I.roll]=0}else if(b.dataset.d){const[m,t,,,st,a,z]=FC[b.dataset.d];if(n[I[m]]<.5)return;let v=n[I[t]]+st*b.dataset.s;n[I[t]]=m==='hdg'?(v+360)%360:cl(v,a,z)}else if(b.id==='ath'){n[I.ath]=n[I.ath]>.5?0:1;if(n[I.ath]){n[I.spd]=1;n[I.tspd]=Math.round(o.ias)}}else off();sync();still()};
+const off=()=>{const n=S.in;[I.spd,I.hdg,I.alt,I.vs,I.ath].forEach(i=>n[i]=0)};
+$('cli').oninput=e=>{S.in[I[e.target.id.slice(2)]]=+e.target.value;sync();still()};$('thr').oninput=e=>{S.in[I.ath]=0;S.in[I.thr]=+e.target.value;sync();still()};
+$('clr').onclick=()=>{S.x.clr();still()};$('rcl').onclick=()=>{S.x.rcl();still()};$('pau').onclick=()=>{pau=!pau;sync();still()};$('x4').onclick=()=>{x4=!x4;sync()};$('rei').onclick=()=>{pau=false;load(cur)};
+const pad=$('pad'),mv=e=>{const r=pad.getBoundingClientRect();S.in[I.roll]=cl(((e.clientX-r.left)/r.width-.5)/.42,-1,1);S.in[I.pitch]=cl(((e.clientY-r.top)/r.height-.5)/.42,-1,1);if(pau)paint()},rel=()=>{S.in[I.pitch]=S.in[I.roll]=0;if(pau)paint()};
+pad.onpointerdown=e=>{pau&&T===0&&(pau=false,sync());pad.setPointerCapture(e.pointerId);mv(e)};pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))mv(e)};pad.onpointerup=pad.onpointercancel=rel;
+const AR={ArrowDown:[0,.6],ArrowUp:[0,-.6],ArrowLeft:[1,-.6],ArrowRight:[1,.6]};pad.onkeydown=e=>{const a=AR[e.key];if(a){e.preventDefault();S.in[a[0]]=a[1];if(pau)paint()}};pad.onkeyup=e=>{const a=AR[e.key];if(a){S.in[a[0]]=0;if(pau)paint()}};
+
+/* fallas */
+const NM={adr1_fail:'ADR 1',elac1_fail:'ELAC 1',elac2_fail:'ELAC 2',sec1_fail:'SEC 1',elevator_jam:'Elevador trabado',aileron_jam:'Alerón trabado',overspeed_sensor_bad:'Sensor de sobrevelocidad',alpha_floor_fail:'Alpha floor',trim_runaway:'Trim descontrolado',green_hyd_fail:'Hidráulico verde',blue_hyd_fail:'Hidráulico azul',yellow_hyd_fail:'Hidráulico amarillo',total_electrical_fail:'Eléctrica total',partial_electrical_fail:'Eléctrica parcial',pitot_blocked:'Pitot tapado',eng1_vibration_high:'Vibración motor 1',eng1_oil_pressure_low:'Aceite motor 1',eng1_compressor_stall:'Compresor motor 1',gen1_fail:'GEN 1',gen2_fail:'GEN 2',bat1_fail:'BAT 1',green_eng1_pump_fail:'Bomba verde',blue_elec_pump_fail:'Bomba azul',green_reservoir_low:'Depósito verde',elevator_left_actuator_fail:'Actuador elevador izq.',eng1_n1_sensor_fail:'Sensor N1 motor 1',eng1_n2_sensor_fail:'Sensor N2 motor 1',eng1_egt_sensor_fail:'Sensor EGT motor 1',eng2_n1_sensor_fail:'Sensor N1 motor 2',eng2_n2_sensor_fail:'Sensor N2 motor 2',eng2_egt_sensor_fail:'Sensor EGT motor 2',eng2_vibration_high:'Vibración motor 2',eng2_oil_pressure_low:'Aceite motor 2',eng2_compressor_stall:'Compresor motor 2',apu_gen_fail:'Generador APU',bat2_fail:'BAT 2',ac_bus1_fail:'AC BUS 1',ac_bus2_fail:'AC BUS 2',rat_deployed:'RAT desplegada',rat_fault:'RAT en falla',yellow_eng1_pump_fail:'Bomba amarilla',blue_reservoir_low:'Depósito azul',yellow_reservoir_low:'Depósito amarillo',elevator_right_actuator_fail:'Actuador elevador der.',aileron_left_actuator_fail:'Actuador alerón izq.',aileron_right_actuator_fail:'Actuador alerón der.'};
+const GP=[['Cambian el vuelo','','elac1_fail elac2_fail sec1_fail elevator_jam aileron_jam trim_runaway alpha_floor_fail green_hyd_fail blue_hyd_fail yellow_hyd_fail eng1_vibration_high eng2_vibration_high eng1_compressor_stall eng2_compressor_stall'],['Cambian lo que ves','','adr1_fail pitot_blocked total_electrical_fail partial_electrical_fail'],['Avisan en el ECAM','','overspeed_sensor_bad eng1_n1_sensor_fail eng1_oil_pressure_low gen1_fail gen2_fail bat1_fail green_eng1_pump_fail blue_elec_pump_fail green_reservoir_low elevator_left_actuator_fail']];
+const used=new Set(GP.flatMap(x=>x[2].split(' ')));GP.push(['Aún sin respuesta','',FN.filter(f=>!used.has(f)).join(' ')]);
+/* Paneles por sistema. El efecto de cada falla se midio volandola contra el mismo vuelo sin ella */
+const SY=[['Vuelo',[['elac1_fail','Ley alterna: menos mando y sin protecciones. Con ELAC 2 también fuera, ley directa.'],['elac2_fail','Ley alterna. Con ELAC 1 también fuera, ley directa.'],['sec1_fail','Ley alterna: menos mando y sin protecciones.'],['elevator_jam','El elevador se queda donde está. Se sueltan ALT y HDG.'],['aileron_jam','Los alerones se quedan donde están. Se sueltan ALT y HDG.'],['trim_runaway','El trim sube solo hasta 4° y levanta la nariz.'],['alpha_floor_fail','Los motores ya no se aceleran solos a baja velocidad. Se nota en ley directa.'],['elevator_left_actuator_fail','Solo avisa en el ECAM.']]],
+['Hidráulico',[['green_hyd_fail','Solo, no se nota. Sin los tres: ley directa y superficies congeladas.'],['blue_hyd_fail','Igual: hacen falta los tres.'],['yellow_hyd_fail','Igual: hacen falta los tres.'],['green_eng1_pump_fail','Solo avisa en el ECAM.'],['blue_elec_pump_fail','Solo avisa en el ECAM.'],['green_reservoir_low','Solo avisa en el ECAM.']]],
+['Motores',[['eng1_vibration_high','Pierdes 15% de empuje.'],['eng2_vibration_high','Pierdes 15% de empuje, sin aviso en el ECAM.'],['eng1_compressor_stall','Pierdes la mitad del empuje.'],['eng2_compressor_stall','Pierdes la mitad del empuje, sin aviso en el ECAM.'],['eng1_n1_sensor_fail','Solo avisa en el ECAM.'],['eng1_oil_pressure_low','Alarma en el ECAM. El motor sigue igual.']]],
+['Eléctrico',[['total_electrical_fail','El PFD muestra UNRELIABLE y pide usar los instrumentos de reserva.'],['partial_electrical_fail','El PFD también muestra UNRELIABLE, con un aviso menos grave.'],['gen1_fail','Solo avisa. Con GEN 2 también fuera: ELEC EMER CONFIG.'],['gen2_fail','Solo avisa. Con GEN 1 también fuera: ELEC EMER CONFIG.'],['bat1_fail','Solo avisa en el ECAM.']]],
+['Aire y datos',[['adr1_fail','La cinta de velocidad cambia a BUSS. Se pierden los avisos STALL y PULL UP.'],['pitot_blocked','La cinta de velocidad cambia a BUSS: vuelas con cabeceo y empuje.'],['overspeed_sensor_bad','Avisa, y se pierde la alarma por pasar 330 kt.']]]];
+$('fs').innerHTML=SY.map(([t,l])=>`<div class="gs sy"><details${MB.matches?'':' open'}><summary${MB.matches?'':' tabindex="-1"'}><h3>${t}</h3></summary>${l.map(([f,e])=>`<div class="fr"><span>${NM[f]}</span><button class="k" type="button" data-f="${f}" aria-pressed="false" aria-label="Falla: ${NM[f]}"></button><p>${e}</p></div>`).join('')}</details></div>`).join('');
+const NO=GP[3][2].split(' ');$('ino').innerHTML=`<h3>Todavía sin efecto: ${NO.length}</h3><p>El núcleo guarda el dato, pero nada reacciona en la versión {{VERSION}}.</p><dl>`+[['Motores',/^eng|apu/],['Eléctrico',/bat|ac_|rat_/],['Hidráulico',/pump|reservoir/],['Vuelo',/actuator/]].reduce((h,[t,r])=>{const a=NO.filter(f=>(r.test(f)&&!(t==='Motores'&&/gen/.test(f)))||(t==='Eléctrico'&&/gen/.test(f)));return h+`<dt>${t}</dt><dd>${a.map(f=>NM[f]).join(', ')}</dd>`},'')+'</dl>';
+$('fs').onclick=e=>{const b=e.target.closest('button');if(b){const f=b.dataset.f;S.fault(f,!S.f.has(f));sync();still()}};$('qt').onclick=()=>{[...S.f].forEach(f=>S.fault(f,0));sync();still()};$('ver').onclick=()=>$('cab').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+
+/* leyes */
+$('law').innerHTML=[['Ley normal','Todo disponible. Protege el ángulo de ataque, limita el alabeo a 67° y levanta la nariz al pasar 340 kt o Mach 0.82.',100,100],['Ley alterna','Falla un ELAC o el SEC 1. Se pierden las tres protecciones; alpha floor sigue.',65,70],['Ley directa','Fallan los dos ELAC o los tres hidráulicos. Sin piloto automático de rumbo ni altitud; alpha floor sigue.',45,50]].map(([t,k,a,b])=>`<div class="lw"><h3>${t}</h3><p>${k}</p>${[['Elevador',a],['Alerón',b]].map(([l,v])=>`<div class="au"><span>${l}</span><b>${v}%</b><i style="--v:${v}%"></i></div>`).join('')}</div>`).join('');
+let CMP=null;
+function calc(){CMP=[0,1].map(d=>{const s=ESC[d+1].i(),p=[];let st=null;for(let i=0;i<=45*60;i++){s.x.step(1/60);if(i%15===0){s.read();p.push([i/60,s.o.aoa]);if(st===null&&s.text().al.some(a=>a.id===300))st=[i/60,s.o.aoa]}}return{p,st,max:Math.max(...p.map(q=>q[1])),o:{...s.o}}});
+ $('big').innerHTML=`<div><b class="gr">${CMP[0].p[180][1].toFixed(1)}°</b><span>ángulo de ataque en ley normal al segundo 45. STALL no aparece, pero el avión va a ${Math.round(CMP[0].o.ias)} kt y baja a ${Math.round(-CMP[0].o.vs).toLocaleString('en-US')} pies por minuto. La protección evita el ángulo excesivo, no la falta de energía.</span></div><div><b class="re">${CMP[1].p[180][1].toFixed(1)}°</b><span>en ley directa, a ${Math.round(CMP[1].o.ias)} kt. El aviso STALL sale al segundo ${CMP[1].st?Math.round(CMP[1].st[0]):'--'}. Alpha floor pone los motores a tope, y por eso conserva más velocidad.</span></div>`}
+/* Grafica: series [puntos, color, etiqueta, x, y, ancla], limites y marcas */
+function plot(e,{T,lo,hi,yt,xt,ser,ref,dot}){const w=e.clientWidth,h=e.clientHeight,l=46,r=8,t=20,b=34,X=v=>l+v/T*(w-l-r),Y=v=>h-b-(v-lo)/(hi-lo)*(h-t-b),tx=(x,y,s,c='',a='start')=>`<text class="${c}" x="${x}" y="${y}" text-anchor="${a}">${s}</text>`;e.setAttribute('viewBox',`0 0 ${w} ${h}`);
+ e.innerHTML=yt.map(v=>`<line class="gl" x1="${l}" x2="${w-r}" y1="${Y(v)}" y2="${Y(v)}"/>`+tx(l-10,Y(v)+5,v+'°','','end')).join('')+xt.map((v,i)=>tx(X(v),h-8,v+' s','',i?i===xt.length-1?'end':'middle':'start')).join('')+(ref?`<line class="ref" x1="${l}" x2="${w-r}" y1="${Y(ref[0])}" y2="${Y(ref[0])}"/>`+tx(w-r,Y(ref[0])+20,ref[1],'t-a','end'):'')+ser.map(([p,c,s,x,y])=>`<path class="s-${c}" d="${p.map(([a,v],i)=>(i?'L':'M')+X(a).toFixed(1)+' '+Y(v).toFixed(1)).join('')}"/>`+tx(X(x),Y(y)-10,s,'t-'+c,'end')).join('')+(dot?`<circle cx="${X(dot[0])}" cy="${Y(dot[1])}" r="5" fill="var(--r)"/>`+tx(X(dot[0])-10,Y(dot[1])-12,'STALL','t-r','end'):'')}
+let QF=null;
+function calcQF(){const s=ESC[3].i();QF=[[],[]];for(let i=0;i<=600;i++){s.tick(i/60);s.x.step(1/60);if(i%3===0){s.read();QF[0].push([i/60,s.o.aoa]);QF[1].push([i/60,s.o.elev])}}}
+function cmp(){if(!CMP)return;const[a,b]=CMP;plot($('cmp'),{T:45,lo:-1,hi:23,yt:[0,5,10,15,20],xt:[0,15,30,45],ref:[11,'entra a 11°, bajo 200 kt'],ser:[[a.p,'g','ley normal',45,a.p[180][1]],[b.p,'r','ley directa',45,b.p[180][1]]],dot:b.st});
+ plot($('qfc'),{T:10,lo:-30,hi:26,yt:[-20,0,20],xt:[0,2,4,6,8,10],ser:[[QF[0],'a','ataque que informa el sensor',10,20],[QF[1],'w','elevador',10,QF[1][200][1]]]})}
+
+let CODE=null;
+$('lim').innerHTML=[['Aerodinámica','El ángulo de ataque sale de cabeceo, velocidad y flaps. No hay peso ni centro de gravedad.'],['Motores','Un solo juego de datos: con uno apagado, los dos muestran lo mismo.'],['Hidráulica','Los circuitos no mueven superficies por separado. Solo cuenta perder los tres.'],['Clima','Turbulencia y cizalladura funcionan, esta última bajo 1,500 pies. El viento no se usa.'],['Navegación','Rumbo y altitud. Sin terreno, pista ni ILS.'],['Audio','Los avisos son visuales. La guía para agregar sonidos está en el repositorio.']].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+
+/* código */
+// Cada ancla se vuelve su número de línea en build.py
+const FI={'prim_core.cpp':['El cerebro: leyes, protecciones, física y GPWS',[[{{prim_core.cpp: // ========== Update Flight Control Status}},'Qué ley está activa'],[{{prim_core.cpp: // Apply trim to elevator command}},'Orden a las superficies'],[{{prim_core.cpp: // ========== Hydraulic Systems ==========}},'Hidráulica y ley de control'],[{{prim_core.cpp: // Alpha protection: active when AoA high}},'Protección alpha'],[{{prim_core.cpp: // Alpha floor: triggers when AoA very high}},'Alpha floor'],[{{prim_core.cpp: // ========== Autopilot Forced Disconnect ==========}},'Desconexión del AP'],[{{prim_core.cpp: // ========== Publish Alerts ==========}},'Avisos'],[{{prim_core.cpp: // ========== Control Law Implementation ==========}},'Autoridad por ley'],[{{prim_core.cpp: // ========== Bank Angle Protection}},'Límite de alabeo'],[{{prim_core.cpp: // HEADING MODE: Adjust roll}},'Piloto automático'],[{{prim_core.cpp: // ========== Trim System ==========}},'Trim'],[{{prim_core.cpp: // ========== High Speed Protection}},'Alta velocidad'],[{{prim_core.cpp: // ========== Alpha Protection Pitch Limiting}},'Límite de cabeceo'],[{{prim_core.cpp: void PrimCore::updateFlightDynamics(}},'Dinámica de vuelo'],[{{prim_core.cpp: // ========== IMPROVED Speed & Thrust Dynamics}},'Empuje y velocidad'],[{{prim_core.cpp: FlightPhase PrimCore::detectFlightPhase(}},'Fases de vuelo'],[{{prim_core.cpp: void PrimCore::updateGPWS(}},'GPWS'],[{{prim_core.cpp: void PrimCore::computeVSpeeds(}},'Velocidades V'],[{{prim_core.cpp: void PrimCore::computeBUSS(}},'BUSS']]],
+ 'bridge.cpp':['La pieza que une el C++ con el navegador',[[{{bridge.cpp: constexpr int ABI_VERSION}},'Versión del contrato'],[{{bridge.cpp: enum In {}},'Orden de las entradas'],[{{bridge.cpp: void readInputs() {}},'Leer controles'],[{{bridge.cpp: void writeInputs() {}},'Devolver lo que cambió el núcleo'],[{{bridge.cpp: void writeOutputs() {}},'Publicar el estado'],[{{bridge.cpp: WASM_EXPORT void step(float dt) {}},'Un cuadro']]],
+ 'sim_types.h':['Los datos: sensores, fallas, estados y escenarios',[[{{sim_types.h: struct Sensors {}},'Sensores'],[{{sim_types.h: struct Faults {}},'Fallas'],[{{sim_types.h: struct FlightControlStatus {}},'Estado de control'],[{{sim_types.h: struct AutopilotState {}},'Piloto automático'],[{{sim_types.h: enum class StartupScenario {}},'Escenarios iniciales']]],
+ 'alerts.cpp':['El administrador de avisos',[[{{alerts.cpp: bool latch_when_active, const std::vector<std::string>& ecam_actions) {}},'Registrar un aviso'],[{{alerts.cpp: bool AlertManager::masterWarningOn()}},'Master warning'],[{{alerts.cpp: void AlertManager::clearVisible()}},'CLR'],[{{alerts.cpp: void AlertManager::recallCleared()}},'RCL'],[{{alerts.cpp: AlertManager::getShownSorted(}},'Filtrar por nivel']]],
+ 'main.cpp':['Ventana y ciclo principal',[[{{main.cpp: int main(int, char**) {}},'Inicio'],[{{main.cpp: while (running) {}},'Ciclo'],[{{main.cpp: // Detect flight phase}},'Orden de cada cuadro']]],
+ 'ui_panels.cpp':['Las pantallas en Dear ImGui',[[{{ui_panels.cpp: void DrawMasterPanel(}},'Master'],[{{ui_panels.cpp: void DrawEcamPanel(}},'ECAM'],[{{ui_panels.cpp: void DrawArtificialHorizon(}},'Horizonte'],[{{ui_panels.cpp: void DrawBUSS(}},'BUSS'],[{{ui_panels.cpp: void DrawSpeedTape(}},'Cinta de velocidad'],[{{ui_panels.cpp: void DrawAltitudeTape(}},'Cinta de altitud'],[{{ui_panels.cpp: void DrawPFDPanel(}},'PFD'],[{{ui_panels.cpp: void DrawFctlPanel(}},'F/CTL'],[{{ui_panels.cpp: void DrawAutopilotPanel(}},'FCU'],[{{ui_panels.cpp: void DrawSimOperationPanel(}},'Clima y fallas'],[{{ui_panels.cpp: void DrawAircraftSystemsPanel(}},'Sistemas']]],
+ 'README.md':['Presentación e instrucciones para compilar',[]],
+ 'AUDIO_IMPLEMENTATION.txt':['Guía para agregar los sonidos',[]]};
+$('arc').innerHTML=Object.entries(FI).map(([f,[k,t]],i)=>`<article><h3>${f}</h3><p>${k}</p>${t.length?`<button class="k" type="button" data-o="t${i}" aria-expanded="false" aria-controls="t${i}">Partes</button>`:'<span></span>'}<button class="k" type="button" data-c="${f}" data-l="1" aria-label="Leer ${f}">Leer</button>${t.length?`<div class="toc" id="t${i}" hidden>${t.map(([l,n])=>`<button class="k" type="button" data-c="${f}" data-l="${l}">${n}</button>`).join('')}</div>`:''}</article>`).join('');
+$('arc').addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(b){const t=$(b.dataset.o);t.hidden=!t.hidden;b.setAttribute('aria-expanded',!t.hidden)}});
+let last=null;const goL=l=>{const v=$('vc');v.querySelectorAll('.hit').forEach(e=>e.classList.remove('hit'));const e=v.children[l-1];if(e){v.scrollTop=e.offsetTop-v.offsetTop-60;v.scrollLeft=0;if(l>1)e.classList.add('hit')}};
+function open(f,l){if(!CODE){code().then(()=>CODE&&open(f,l));return}const c=CODE.find(x=>x.f===f);if(!c)return;last=document.activeElement;$('vt').textContent=f+', '+c.lines.length+' líneas';const t=FI[f][1];$('vs').hidden=!t.length;$('vs').innerHTML='<option value="">Ir a una parte</option>'+t.map(([a,n])=>`<option value="${a}">${a} · ${n}</option>`).join('');$('vc').innerHTML=c.lines.map((x,i)=>`<div${/^\s*(\/\/|#)/.test(x)?' class="cm"':''}><i>${i+1}</i>${esc(x)||' '}</div>`).join('');$('vw').hidden=false;document.body.style.overflow='hidden';goL(l);$('vx').focus()}
+const shut=()=>{$('vw').hidden=true;document.body.style.overflow='';$('vc').innerHTML='';if(last&&last.isConnected)last.focus()};$('vx').onclick=shut;$('vs').onchange=e=>e.target.value&&goL(+e.target.value);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)open(b.dataset.c,+b.dataset.l)});
+document.addEventListener('keydown',e=>{if($('vw').hidden){if(e.key==='Escape'&&parent!==window)parent.postMessage({type:'syssim:close'},location.origin);return}if(e.key==='Escape')shut();if(e.key==='Tab'){const a=[$('vx'),$('vs'),$('vc')].filter(x=>!x.hidden),i=a.indexOf(document.activeElement);e.preventDefault();a[(i+(e.shiftKey?-1:1)+a.length)%a.length].focus()}});
+
+/* arranque */
+/* En celular el nucleo solo calcula las graficas y una lectura fija */
+function mode(){const m=MB.matches;document.querySelectorAll('.sy details').forEach(d=>{d.open=!m;m?d.firstChild.removeAttribute('tabindex'):d.firstChild.tabIndex=-1});load(1);if(m){S.run(12);TX=S.text();paint()}}
+let lt=0,modes='';function loop(t){const d=Math.min(.05,(t-lt)/1000||0);lt=t;if(!pau&&vis&&!MB.matches){for(let i=0,n=x4?4:1;i<n;i++){T+=d;if(S.tick)S.tick(T);if(d>0)S.x.step(d)}S.read();TX=S.text();const m=[I.spd,I.hdg,I.alt,I.vs,I.ath].map(i=>S.in[i]).join();if(m!==modes){modes=m;sync()}if(d>0&&!S.tick){const a=(S.o.ias-(li??S.o.ias))/(x4?4*d:d);li=S.o.ias;trend+=(a*10-trend)*Math.min(1,d*2)}if(S.o.alt<=0&&cur===5){pau=true;sync()}if(cv.getBoundingClientRect().bottom>-200)paint(x4?4*d:d);else paint(0)}requestAnimationFrame(loop)}
+let cp=null;const code=()=>cp||(cp=fetch('code.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{CODE=j;$('cerr').textContent=''}).catch(()=>{cp=null;$('cerr').textContent='No se pudo cargar el código. Está completo en GitHub.'}));
+const io=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting)){io.disconnect();code()}},{rootMargin:'600px'});io.observe($('arc'));
+fetch('sim.wasm').then(r=>{if(!r.ok)throw new Error('sim.wasm '+r.status);return r.arrayBuffer()}).then(b=>WebAssembly.compile(b)).then(m=>{MOD=m;calc();calcQF();cmp();const ro=new ResizeObserver(cmp);ro.observe($('cmp'));ro.observe($('qfc'));mode();MB.onchange=mode;new ResizeObserver(()=>MB.matches&&paint()).observe(cv);document.fonts&&document.fonts.ready.then(()=>paint());document.addEventListener('visibilitychange',()=>vis=!document.hidden);requestAnimationFrame(loop)}).catch(e=>{$('ht').textContent='El simulador no pudo arrancar';$('hp').textContent='Este navegador no permitió WebAssembly. El resto de la página y el código se pueden leer.';console.error(e)});
+}
+</script>
+</body>
+</html>

@@ -122,3 +122,7 @@ external/vcpkg/
 .ninja_deps
 .ninja_log
 compile_commands.json
+
+# Web build
+web/dist/
+syssim-web.zip

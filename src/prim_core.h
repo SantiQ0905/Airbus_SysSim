@@ -18,13 +18,13 @@ public:
     const VSpeeds& vspeeds() const { return vspeeds_; }
     const BUSSData& buss_data() const { return buss_data_; }
 
-    void update(const PilotInput& pilot, const Sensors& s, const Faults& f, float dt_sec, AlertManager& am, AutopilotState& ap,
+    void update(const PilotInput& pilot, const Sensors& s, const Faults& f, FlapsPosition flaps, float dt_sec, AlertManager& am, AutopilotState& ap,
                 TrimSystem& trim, const LandingGear& gear, HydraulicSystem& hydraulics, const EngineState& engines, const APUState& apu);
     void updateFlightDynamics(Sensors& s, const PilotInput& pilot, FlapsPosition flaps, float dt_sec, const AutopilotState& ap,
                               const Speedbrakes& speedbrakes, LandingGear& gear, const Weather& weather, const EngineState& engines,
-                              const TrimSystem& trim);
+                              const TrimSystem& trim, const Faults& f);
     void updateGPWS(const Sensors& s, const LandingGear& gear, const Weather& weather, float dt_sec);
-    FlightPhase detectFlightPhase(const Sensors& s, const LandingGear& gear, const EngineState& engines) const;
+    FlightPhase detectFlightPhase(const Sensors& s, const LandingGear& gear, const EngineState& engines);
 
 private:
     Surfaces surfaces_{};
@@ -42,5 +42,10 @@ private:
 
     // Alpha protection hysteresis state
     bool alpha_prot_engaged_ = false;
+    bool alpha_floor_engaged_ = false;
+    float thrust_integrator_ = 0.0f;
+    float hdg_integrator_ = 0.0f;
+    float sim_time_s_ = 0.0f;
+    FlightPhase last_phase_ = FlightPhase::PREFLIGHT;
     float smoothed_protection_strength_ = 0.0f;
 };

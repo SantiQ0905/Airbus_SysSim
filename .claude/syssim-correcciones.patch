@@ -1,0 +1,296 @@
+diff --git a/.gitmodules b/.gitmodules
+new file mode 100644
+index 0000000..e078a24
+--- /dev/null
++++ b/.gitmodules
+@@ -0,0 +1,3 @@
++[submodule "external/imgui"]
++	path = external/imgui
++	url = https://github.com/ocornut/imgui.git
+diff --git a/src/main.cpp b/src/main.cpp
+index 7f443da..f1f2db4 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -130,7 +130,7 @@ int main(int, char**) {
+
+             // Update flight dynamics unless in manual override mode (for QF72-style scenarios)
+             if (!sim_settings.manual_sensor_override) {
+-                prim.updateFlightDynamics(sensors, pilot, flaps, dt, autopilot, speedbrakes, gear, weather, engines, trim);
++                prim.updateFlightDynamics(sensors, pilot, flaps, dt, autopilot, speedbrakes, gear, weather, engines, trim, faults);
+             }
+
+             // Update GPWS callouts
+diff --git a/src/prim_core.cpp b/src/prim_core.cpp
+index 55be1ac..3d0137d 100644
+--- a/src/prim_core.cpp
++++ b/src/prim_core.cpp
+@@ -30,9 +30,9 @@ void PrimCore::update(const PilotInput& pilot, const Sensors& s, const Faults& f
+     // NORMAL LAW: All ELACs and SECs operational
+     // ALTERNATE LAW: One or more ELAC failures
+     // DIRECT LAW: Multiple critical failures (simplified)
+-    if (f.elac1_fail && f.elac2_fail) {
++    if (!fctl_status_.elac1_avail && !fctl_status_.elac2_avail) {
+         fctl_status_.law = ControlLaw::DIRECT;
+-    } else if (f.elac1_fail || f.elac2_fail || f.sec1_fail) {
++    } else if (!fctl_status_.elac1_avail || !fctl_status_.elac2_avail || !fctl_status_.sec1_avail) {
+         fctl_status_.law = ControlLaw::ALTERNATE;
+     } else {
+         fctl_status_.law = ControlLaw::NORMAL;
+@@ -57,20 +57,19 @@ void PrimCore::update(const PilotInput& pilot, const Sensors& s, const Faults& f
+
+     // Alpha floor: triggers when AoA very high (unless system failed)
+     // With hysteresis
+-    static bool alpha_floor_engaged = false;
+     const float ALPHA_FLOOR_ENGAGE = 14.0f;
+     const float ALPHA_FLOOR_DISENGAGE = 12.5f;
+
+     if (!f.alpha_floor_fail && s.ias_knots < 160.0f) {
+-        if (!alpha_floor_engaged && s.aoa_deg > ALPHA_FLOOR_ENGAGE) {
+-            alpha_floor_engaged = true;
+-        } else if (alpha_floor_engaged && s.aoa_deg < ALPHA_FLOOR_DISENGAGE) {
+-            alpha_floor_engaged = false;
++        if (!alpha_floor_engaged_ && s.aoa_deg > ALPHA_FLOOR_ENGAGE) {
++            alpha_floor_engaged_ = true;
++        } else if (alpha_floor_engaged_ && s.aoa_deg < ALPHA_FLOOR_DISENGAGE) {
++            alpha_floor_engaged_ = false;
+         }
+-        fctl_status_.alpha_floor = alpha_floor_engaged;
++        fctl_status_.alpha_floor = alpha_floor_engaged_;
+     } else {
+         fctl_status_.alpha_floor = false;
+-        alpha_floor_engaged = false;
++        alpha_floor_engaged_ = false;
+     }
+
+     // High speed protection
+@@ -313,7 +312,7 @@ void PrimCore::update(const PilotInput& pilot, const Sensors& s, const Faults& f
+         bool shown = (a.active || a.latched);
+         if (shown && a.level != AlertLevel::MEMO) { haveAnyNonMemo = true; break; }
+     }
+-    am.set(900, AlertLevel::MEMO, "NORMAL", !haveAnyNonMemo, false);
++    am.set(1000, AlertLevel::MEMO, "NORMAL", !haveAnyNonMemo, false);
+
+     // ========== Control Law Implementation ==========
+     float elevator_authority = 1.0f;
+@@ -439,18 +438,15 @@ void PrimCore::update(const PilotInput& pilot, const Sensors& s, const Faults& f
+         smoothed_protection_strength_ = 0.0f;
+     }
+
+-    // Alpha floor adds nose-up pitch (auto pitch up when alpha floor active)
+-    float alpha_floor_pitch = fctl_status_.alpha_floor ? 0.4f : 0.0f;  // Increased from 0.3f for stronger recovery
+-
+     // Apply trim to elevator command (trim affects pitch)
+     float trim_effect = trim.pitch_trim_deg / elevator_max_deg;  // Normalize trim to -1..+1 range
+
+-    elevator_cmd_deg_ = (effective_pitch + alpha_floor_pitch + trim_effect) * elevator_max_deg * elevator_authority;
++    elevator_cmd_deg_ = (effective_pitch + trim_effect) * elevator_max_deg * elevator_authority;
+     aileron_cmd_deg_ = effective_roll * aileron_max_deg * aileron_authority;
+
+     // Apply jams
+-    if (f.elevator_jam) elevator_cmd_deg_ = surfaces_.elevator_deg;
+-    if (f.aileron_jam) aileron_cmd_deg_ = surfaces_.aileron_deg;
++    if (f.elevator_jam || !hydraulics_ok) elevator_cmd_deg_ = surfaces_.elevator_deg;
++    if (f.aileron_jam || !hydraulics_ok) aileron_cmd_deg_ = surfaces_.aileron_deg;
+
+     // Response dynamics (faster in direct law, slower in normal law with protections)
+     float response_hz = (fctl_status_.law == ControlLaw::DIRECT) ? 12.0f : 8.0f;
+@@ -465,7 +461,7 @@ void PrimCore::update(const PilotInput& pilot, const Sensors& s, const Faults& f
+
+ void PrimCore::updateFlightDynamics(Sensors& s, const PilotInput& pilot, FlapsPosition flaps, float dt_sec, const AutopilotState& ap,
+                                     const Speedbrakes& speedbrakes, LandingGear& gear, const Weather& weather, const EngineState& engines,
+-                                    const TrimSystem& trim) {
++                                    const TrimSystem& trim, const Faults& f) {
+     // Improved flight dynamics model - more realistic and less aggressive
+
+     // ========== Landing Gear Animation ==========
+@@ -479,41 +475,39 @@ void PrimCore::updateFlightDynamics(Sensors& s, const PilotInput& pilot, FlapsPo
+     }
+
+     // Update weight on wheels based on ground contact
+-    gear.weight_on_wheels = (s.altitude_ft <= 0.0f) && (s.ias_knots < 80.0f);
++    gear.weight_on_wheels = (s.altitude_ft <= 0.0f) && (gear.position == GearPosition::DOWN);
+
+     // ========== Autopilot Speed Control ==========
+     // When autothrust is active, it controls thrust automatically and overrides manual levers
+     float effective_thrust = pilot.thrust;
+
+-    // ========== Alpha Floor Auto-TOGA ==========
+-    // When alpha floor activates, automatically apply TOGA (takeoff/go-around) thrust
+-    // This is authentic Airbus behavior for stall recovery
+-    if (fctl_status_.alpha_floor) {
+-        effective_thrust = 1.0f;  // TOGA power
+-    }
+-
+     // AUTOTHRUST MODE: Automatically control thrust to reach target speed
+     if (ap.autothrust && ap.spd_mode) {
+         // P+I controller for better speed tracking
+-        static float thrust_integrator = 0.0f;
+-
+         float speed_error = ap.target_spd_knots - s.ias_knots;
+
+         // Proportional gain
+         float thrust_p = speed_error * 0.006f;
+
+         // Integral gain (accumulate error)
+-        thrust_integrator += speed_error * dt_sec * 0.001f;
+-        thrust_integrator = clampf(thrust_integrator, -0.3f, 0.3f);
++        thrust_integrator_ += speed_error * dt_sec * 0.001f;
++        thrust_integrator_ = clampf(thrust_integrator_, -0.3f, 0.3f);
+
+         // Calculate thrust command directly (overrides manual levers)
+-        effective_thrust = clampf(0.5f + thrust_p + thrust_integrator, 0.0f, 1.0f);
++        effective_thrust = clampf(0.5f + thrust_p + thrust_integrator_, 0.0f, 1.0f);
+     } else {
+         // Reset integrator when autothrust is off
+-        static float thrust_integrator = 0.0f;
+-        thrust_integrator = 0.0f;
++        thrust_integrator_ = 0.0f;
+     }
+
++    // ALPHA FLOOR: siempre al final, tiene prioridad sobre A/THR y palancas
++    if (fctl_status_.alpha_floor) {
++        effective_thrust = 1.0f;  // TOGA
++    }
++
++    // Empuje ordenado, antes de descontar motores apagados. Lo usan N1, N2, EGT y FF
++    const float commanded_thrust = effective_thrust;
++
+     // ========== Engine Failures ==========
+     // Adjust effective thrust based on engine status
+     float engine_thrust_mult = 1.0f;
+@@ -524,20 +518,9 @@ void PrimCore::updateFlightDynamics(Sensors& s, const PilotInput& pilot, FlapsPo
+     }
+     effective_thrust *= engine_thrust_mult;
+
+-    // ========== Granular Engine Failures (New) ==========
+-    // Apply faults structure effects
+-    const Faults* f_ptr = reinterpret_cast<const Faults*>(&fctl_status_);  // Temporary access pattern
+-    // Note: In production, would pass Faults explicitly to updateFlightDynamics
+-
+-    // Engine vibration reduces max thrust
+-    float eng_vib_mult = 1.0f;
+-    // Compressor stall reduces thrust significantly
+-    float eng_stall_mult = 1.0f;
+-
+-    // These effects would be applied if we had Faults available:
+-    // if (f.eng1_vibration_high || f.eng2_vibration_high) eng_vib_mult = 0.85f;
+-    // if (f.eng1_compressor_stall || f.eng2_compressor_stall) eng_stall_mult = 0.5f;
+-
++    // ========== Granular Engine Failures ==========
++    float eng_vib_mult = (f.eng1_vibration_high || f.eng2_vibration_high) ? 0.85f : 1.0f;
++    float eng_stall_mult = (f.eng1_compressor_stall || f.eng2_compressor_stall) ? 0.5f : 1.0f;
+     effective_thrust *= eng_vib_mult * eng_stall_mult;
+
+     // ========== Flaps Effects ==========
+@@ -690,11 +673,6 @@ void PrimCore::updateFlightDynamics(Sensors& s, const PilotInput& pilot, FlapsPo
+     float gravity_effect = -s.pitch_deg * 0.12f; // Reduced from 0.2
+
+     // ========== Weather Effects ==========
+-    // Headwind/tailwind component
+-    float wind_heading_diff = weather.wind_direction_deg - s.heading_deg;
+-    float headwind_component = weather.wind_speed_knots * std::cos(wind_heading_diff * 3.14159f / 180.0f);
+-    float wind_effect = headwind_component * 0.015f;  // Headwind slows, tailwind speeds
+-
+     // Turbulence adds random disturbances
+     float turbulence_effect = 0.0f;
+     if (weather.turbulence_intensity > 0.0f) {
+@@ -703,7 +681,7 @@ void PrimCore::updateFlightDynamics(Sensors& s, const PilotInput& pilot, FlapsPo
+     }
+
+     // Net acceleration
+-    float speed_change_rate = thrust_force - total_drag - induced_drag + gravity_effect + wind_effect + turbulence_effect;
++    float speed_change_rate = thrust_force - total_drag - induced_drag + gravity_effect + turbulence_effect;
+
+     s.ias_knots += speed_change_rate * dt_sec;
+     s.ias_knots = clampf(s.ias_knots, 0.0f, 380.0f);
+@@ -717,7 +695,7 @@ void PrimCore::updateFlightDynamics(Sensors& s, const PilotInput& pilot, FlapsPo
+     // AoA depends on pitch, speed, and flaps
+     // Flaps allow higher AoA at lower speeds
+     float speed_factor = clampf((250.0f - s.ias_knots) / 150.0f, -1.0f, 1.0f);
+-    float target_aoa = s.pitch_deg * 0.4f + speed_factor * 8.0f + flaps_lift_bonus;
++    float target_aoa = s.pitch_deg * 0.4f + speed_factor * 8.0f - flaps_lift_bonus * 0.4f;
+
+     // Smooth AoA changes
+     float aoa_alpha = 1.0f - std::exp(-3.0f * dt_sec);
+@@ -743,10 +721,10 @@ void PrimCore::updateFlightDynamics(Sensors& s, const PilotInput& pilot, FlapsPo
+
+     // Only update engine parameters if at least one engine is running
+     if (engines.engine1_running || engines.engine2_running) {
+-        target_n1 = 20.0f + pilot.thrust * 80.0f; // 20% idle to 100% TOGA
+-        target_n2 = 50.0f + pilot.thrust * 50.0f; // 50% idle to 100% TOGA
+-        target_egt = 300.0f + pilot.thrust * 600.0f; // EGT increases with thrust
+-        target_ff = 300.0f + pilot.thrust * 2700.0f; // Fuel flow kg/hr per engine
++        target_n1 = 20.0f + commanded_thrust * 80.0f; // 20% idle to 100% TOGA
++        target_n2 = 50.0f + commanded_thrust * 50.0f; // 50% idle to 100% TOGA
++        target_egt = 300.0f + commanded_thrust * 600.0f; // EGT increases with thrust
++        target_ff = 300.0f + commanded_thrust * 2700.0f; // Fuel flow kg/hr per engine
+
+         // If one engine failed, the other runs hotter
+         if (!engines.engine1_running || !engines.engine2_running) {
+@@ -895,7 +873,7 @@ void PrimCore::updateGPWS(const Sensors& s, const LandingGear& gear, const Weath
+
+     // RETARD callout (thrust reduction on landing below 20ft)
+     if (gpws_callouts_.retard_active && s.altitude_ft < 20.0f && s.altitude_ft > 5.0f && !gear.weight_on_wheels) {
+-        if (gpws_callouts_.current_callout != "RETARD") {
++        if (gpws_callouts_.current_callout.empty()) {
+             gpws_callouts_.current_callout = "RETARD";
+             gpws_callouts_.callout_timer = 3.0f;  // Keep showing until touchdown
+         }
+diff --git a/src/prim_core.h b/src/prim_core.h
+index e3d7fe5..882f300 100644
+--- a/src/prim_core.h
++++ b/src/prim_core.h
+@@ -22,7 +22,7 @@ public:
+                 TrimSystem& trim, const LandingGear& gear, HydraulicSystem& hydraulics, const EngineState& engines, const APUState& apu);
+     void updateFlightDynamics(Sensors& s, const PilotInput& pilot, FlapsPosition flaps, float dt_sec, const AutopilotState& ap,
+                               const Speedbrakes& speedbrakes, LandingGear& gear, const Weather& weather, const EngineState& engines,
+-                              const TrimSystem& trim);
++                              const TrimSystem& trim, const Faults& f);
+     void updateGPWS(const Sensors& s, const LandingGear& gear, const Weather& weather, float dt_sec);
+     FlightPhase detectFlightPhase(const Sensors& s, const LandingGear& gear, const EngineState& engines) const;
+
+@@ -42,5 +42,7 @@ private:
+
+     // Alpha protection hysteresis state
+     bool alpha_prot_engaged_ = false;
++    bool alpha_floor_engaged_ = false;
++    float thrust_integrator_ = 0.0f;
+     float smoothed_protection_strength_ = 0.0f;
+ };
+diff --git a/src/ui_panels.cpp b/src/ui_panels.cpp
+index 6b2b239..7815883 100644
+--- a/src/ui_panels.cpp
++++ b/src/ui_panels.cpp
+@@ -1792,11 +1792,11 @@ void DrawSystemsPanel(TrimSystem& trim, Speedbrakes& speedbrakes, LandingGear& g
+
+     // HYDRAULIC SYSTEMS
+     ImGui::TextColored(ImColor(AirbusColors::CYAN), "HYDRAULICS");
+-    ImGui::TextColored(ImColor(hydraulics.green_avail ? AirbusColors::GREEN : AirbusColors::AMBER),
++    ImGui::TextColored(ImColor(hydraulics.green_avail ? AirbusColors::GREEN : AirbusColors::AMBER),
+                        "GREEN:  %s", hydraulics.green_avail ? "AVAIL" : "FAULT");
+-    ImGui::TextColored(ImColor(hydraulics.blue_avail ? AirbusColors::GREEN : AirbusColors::AMBER),
++    ImGui::TextColored(ImColor(hydraulics.blue_avail ? AirbusColors::GREEN : AirbusColors::AMBER),
+                        "BLUE:   %s", hydraulics.blue_avail ? "AVAIL" : "FAULT");
+-    ImGui::TextColored(ImColor(hydraulics.yellow_avail ? AirbusColors::GREEN : AirbusColors::AMBER),
++    ImGui::TextColored(ImColor(hydraulics.yellow_avail ? AirbusColors::GREEN : AirbusColors::AMBER),
+                        "YELLOW: %s", hydraulics.yellow_avail ? "AVAIL" : "FAULT");
+
+     ImGui::Spacing();
+@@ -1807,7 +1807,7 @@ void DrawSystemsPanel(TrimSystem& trim, Speedbrakes& speedbrakes, LandingGear& g
+
+     ImU32 eng1_color = engines.engine1_fire ? AirbusColors::RED :
+                        engines.engine1_running ? AirbusColors::GREEN : AirbusColors::AMBER;
+-    ImGui::TextColored(ImColor(eng1_color), "ENG 1: %s",
++    ImGui::TextColored(ImColor(eng1_color), "ENG 1: %s",
+                        engines.engine1_fire ? "FIRE" :
+                        engines.engine1_running ? "RUN" : "OFF");
+     if (ImGui::Button("START##1", ImVec2(60, 20))) engines.engine1_running = true;
+@@ -1819,7 +1819,7 @@ void DrawSystemsPanel(TrimSystem& trim, Speedbrakes& speedbrakes, LandingGear& g
+
+     ImU32 eng2_color = engines.engine2_fire ? AirbusColors::RED :
+                        engines.engine2_running ? AirbusColors::GREEN : AirbusColors::AMBER;
+-    ImGui::TextColored(ImColor(eng2_color), "ENG 2: %s",
++    ImGui::TextColored(ImColor(eng2_color), "ENG 2: %s",
+                        engines.engine2_fire ? "FIRE" :
+                        engines.engine2_running ? "RUN" : "OFF");
+     if (ImGui::Button("START##2", ImVec2(60, 20))) engines.engine2_running = true;

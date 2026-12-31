@@ -39,6 +39,43 @@ static void TextCentered(const char* text, ImU32 color = AirbusColors::WHITE) {
     ImGui::TextColored(ImColor(color), "%s", text);
 }
 
+// Spring-loaded sidestick: drag inside the square, release and it returns to neutral.
+// Down = pull = nose up (pitch +), right = roll right (roll +), as on the real stick.
+static void SidestickPad(PilotInput& pilot, float size) {
+    ImGui::InvisibleButton("##sidestick", ImVec2(size, size));
+    const bool held = ImGui::IsItemActive();
+    const ImVec2 p0 = ImGui::GetItemRectMin();
+    const float half = size * 0.5f;
+    const ImVec2 c(p0.x + half, p0.y + half);
+
+    if (held) {
+        ImVec2 m = ImGui::GetIO().MousePos;
+        pilot.roll  = clampf((m.x - c.x) / half, -1.0f, 1.0f);
+        pilot.pitch = clampf((m.y - c.y) / half, -1.0f, 1.0f);
+    } else {
+        // Centering spring: about 90% of the way back in 0.25 s
+        float k = std::exp(-9.0f * ImGui::GetIO().DeltaTime);
+        pilot.roll *= k;
+        pilot.pitch *= k;
+        if (std::abs(pilot.roll) < 0.01f) pilot.roll = 0.0f;
+        if (std::abs(pilot.pitch) < 0.01f) pilot.pitch = 0.0f;
+    }
+
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImU32 grid = IM_COL32(70, 70, 80, 255);
+    dl->AddRectFilled(p0, ImVec2(p0.x + size, p0.y + size), IM_COL32(20, 20, 28, 255), 6.0f);
+    dl->AddRect(p0, ImVec2(p0.x + size, p0.y + size), held ? AirbusColors::GREEN : grid, 6.0f, 0, 1.5f);
+    dl->AddLine(ImVec2(c.x, p0.y + 4), ImVec2(c.x, p0.y + size - 4), grid);
+    dl->AddLine(ImVec2(p0.x + 4, c.y), ImVec2(p0.x + size - 4, c.y), grid);
+    dl->AddCircle(c, half * 0.5f, grid, 32);
+    dl->AddText(ImVec2(c.x - 10, p0.y + 2), grid, "DN");   // push: nose down
+    dl->AddText(ImVec2(c.x - 10, p0.y + size - 16), grid, "UP");  // pull: nose up
+
+    ImVec2 knob(c.x + pilot.roll * half, c.y + pilot.pitch * half);
+    dl->AddLine(c, knob, AirbusColors::CYAN, 2.0f);
+    dl->AddCircleFilled(knob, 7.0f, held ? AirbusColors::GREEN : AirbusColors::CYAN);
+}
+
 // Draw a titled box
 static void BeginAirbusBox(const char* title, ImU32 title_color = AirbusColors::GREEN) {
     ImGui::PushStyleColor(ImGuiCol_Border, title_color);
@@ -92,9 +129,9 @@ void DrawMasterPanel(AlertManager& alerts) {
     }
 
     ImGui::SameLine();
-    if (ImGui::Button("CLR", ImVec2(60, 40))) alerts.acknowledgeAllVisible();
+    if (ImGui::Button("CLR", ImVec2(60, 40))) alerts.clearVisible();
     ImGui::SameLine();
-    if (ImGui::Button("RCL", ImVec2(60, 40))) alerts.clearAllLatched();
+    if (ImGui::Button("RCL", ImVec2(60, 40))) alerts.recallCleared();
 
     ImGui::End();
     ImGui::PopStyleColor();
@@ -260,9 +297,12 @@ void DrawEcamPanel(AlertManager& alerts, Sensors& sensors, PilotInput& pilot, Fa
         ImGui::PopStyleColor();
         ImGui::Spacing();
 
-        // Display all actions from all active alerts
+        // Display all actions from all active alerts, each step only once
+        std::vector<std::string> shown_actions;
         for (const auto* alert : alerts_with_actions) {
             for (const auto& action : alert->ecam_actions) {
+                if (std::find(shown_actions.begin(), shown_actions.end(), action) != shown_actions.end()) continue;
+                shown_actions.push_back(action);
                 ImGui::TextColored(ImColor(AirbusColors::WHITE), "  %s", action.c_str());
             }
         }
@@ -1226,6 +1266,7 @@ void DrawAutopilotPanel(AutopilotState& ap, const Sensors& sensors) {
     ImGui::PushStyleColor(ImGuiCol_Button, spd_btn_color);
     if (ImGui::Button("##SPD", ImVec2(40, 20))) {
         ap.spd_mode = !ap.spd_mode;
+        ap.autothrust = ap.spd_mode;  // speed is held through A/THR, so SPD engages it
         if (ap.spd_mode) {
             ap.target_spd_knots = sensors.ias_knots;
         }
@@ -1500,7 +1541,7 @@ void DrawAircraftSystemsPanel(PilotInput& pilot, FlapsPosition& flaps, TrimSyste
                                HydraulicSystem& hydraulics, EngineState& engines, APUState& apu,
                                AlertManager& alerts, const AutopilotState& ap) {
     ImGui::SetNextWindowPos(ImVec2(1090, 500), ImGuiCond_Once);
-    ImGui::SetNextWindowSize(ImVec2(350, 240), ImGuiCond_Once);
+    ImGui::SetNextWindowSize(ImVec2(350, 330), ImGuiCond_Once);
 
     ImGui::PushStyleColor(ImGuiCol_WindowBg, AirbusColors::DARK_BG);
     ImGui::Begin("AIRCRAFT SYSTEMS AND CONTROL", nullptr);
@@ -1511,11 +1552,15 @@ void DrawAircraftSystemsPanel(PilotInput& pilot, FlapsPosition& flaps, TrimSyste
 
     // FLIGHT CONTROL INPUTS
     ImGui::TextColored(ImColor(AirbusColors::CYAN), "SIDESTICK INPUT:");
-    ImGui::PushItemWidth(150);
-    ImGui::SliderFloat("Pitch", &pilot.pitch, -1.0f, 1.0f, "%.2f");
+    SidestickPad(pilot, 110.0f);
     ImGui::SameLine();
-    ImGui::SliderFloat("Roll", &pilot.roll, -1.0f, 1.0f, "%.2f");
-    ImGui::PopItemWidth();
+    ImGui::BeginGroup();
+    ImGui::Text("Pitch %+.2f", pilot.pitch);
+    ImGui::Text("Roll  %+.2f", pilot.roll);
+    ImGui::Spacing();
+    ImGui::TextColored(ImColor(IM_COL32(150,150,150,255)), "Drag to deflect");
+    ImGui::TextColored(ImColor(IM_COL32(150,150,150,255)), "Release: neutral");
+    ImGui::EndGroup();
 
     ImGui::Spacing();
 
@@ -1792,11 +1837,11 @@ void DrawSystemsPanel(TrimSystem& trim, Speedbrakes& speedbrakes, LandingGear& g
 
     // HYDRAULIC SYSTEMS
     ImGui::TextColored(ImColor(AirbusColors::CYAN), "HYDRAULICS");
-    ImGui::TextColored(ImColor(hydraulics.green_avail ? AirbusColors::GREEN : AirbusColors::AMBER), 
+    ImGui::TextColored(ImColor(hydraulics.green_avail ? AirbusColors::GREEN : AirbusColors::AMBER),
                        "GREEN:  %s", hydraulics.green_avail ? "AVAIL" : "FAULT");
-    ImGui::TextColored(ImColor(hydraulics.blue_avail ? AirbusColors::GREEN : AirbusColors::AMBER), 
+    ImGui::TextColored(ImColor(hydraulics.blue_avail ? AirbusColors::GREEN : AirbusColors::AMBER),
                        "BLUE:   %s", hydraulics.blue_avail ? "AVAIL" : "FAULT");
-    ImGui::TextColored(ImColor(hydraulics.yellow_avail ? AirbusColors::GREEN : AirbusColors::AMBER), 
+    ImGui::TextColored(ImColor(hydraulics.yellow_avail ? AirbusColors::GREEN : AirbusColors::AMBER),
                        "YELLOW: %s", hydraulics.yellow_avail ? "AVAIL" : "FAULT");
 
     ImGui::Spacing();
@@ -1807,7 +1852,7 @@ void DrawSystemsPanel(TrimSystem& trim, Speedbrakes& speedbrakes, LandingGear& g
 
     ImU32 eng1_color = engines.engine1_fire ? AirbusColors::RED :
                        engines.engine1_running ? AirbusColors::GREEN : AirbusColors::AMBER;
-    ImGui::TextColored(ImColor(eng1_color), "ENG 1: %s", 
+    ImGui::TextColored(ImColor(eng1_color), "ENG 1: %s",
                        engines.engine1_fire ? "FIRE" :
                        engines.engine1_running ? "RUN" : "OFF");
     if (ImGui::Button("START##1", ImVec2(60, 20))) engines.engine1_running = true;
@@ -1819,7 +1864,7 @@ void DrawSystemsPanel(TrimSystem& trim, Speedbrakes& speedbrakes, LandingGear& g
 
     ImU32 eng2_color = engines.engine2_fire ? AirbusColors::RED :
                        engines.engine2_running ? AirbusColors::GREEN : AirbusColors::AMBER;
-    ImGui::TextColored(ImColor(eng2_color), "ENG 2: %s", 
+    ImGui::TextColored(ImColor(eng2_color), "ENG 2: %s",
                        engines.engine2_fire ? "FIRE" :
                        engines.engine2_running ? "RUN" : "OFF");
     if (ImGui::Button("START##2", ImVec2(60, 20))) engines.engine2_running = true;
