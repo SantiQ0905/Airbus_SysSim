@@ -17,6 +17,7 @@
 @font-face{font-family:'B612';font-weight:700;font-display:swap;src:url(fonts/b612-latin-700-normal.woff2) format('woff2')}
 @font-face{font-family:'B612 Mono';font-weight:400;font-display:swap;src:url(fonts/b612-mono-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:'B612 Mono';font-weight:700;font-display:swap;src:url(fonts/b612-mono-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Saira;font-weight:300 600;font-display:swap;src:url(fonts/saira-latin-116-variable.woff2) format('woff2')}
 :root{color-scheme:dark;
  --panel:oklch(42% .03 235);--panel-2:oklch(36% .028 237);--seam:oklch(56% .03 233);
  --key:oklch(26% .015 240);--key-2:oklch(32% .018 240);--key-3:oklch(21% .012 240);
@@ -44,41 +45,66 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer;touch-actio
 .k:hover{background:var(--key-2)}.k:active{background:var(--key-3)}.k[aria-pressed=true]{color:var(--g);box-shadow:inset 0 -3px 0 var(--g)}
 .k:disabled{background:var(--panel-2);color:var(--mute);cursor:not-allowed}
 
-/* Cabina */
-#cab{padding:var(--space-lg) 0 var(--space-xl)}
-.hd{display:grid;grid-template-columns:var(--side) minmax(0,1fr);gap:var(--space-xs) var(--gap);align-items:end;margin-bottom:var(--space-lg)}
-.hd b{display:block;font-size:var(--t-h3);line-height:1.2}.hd p{font-size:var(--t-sm);line-height:1.4;margin-top:var(--space-2xs)}.hd h1{font-size:clamp(32px,3.75vw,56px)}
-.deck{display:grid;gap:var(--gap);grid-template:"brief glare glare glare" min-content "brief pfd ewd stk" 1fr "ped ped ped ped" auto/var(--side) minmax(0,1.34fr) minmax(0,1fr) 216px}
-.brief{grid-area:brief;display:flex;flex-direction:column;gap:var(--space-md)}
-.esc{display:flex;flex-direction:column}
-.esc button{min-height:36px;padding:0 var(--space-sm);border:0;border-top:1px solid var(--seam);background:none;text-align:left;font-size:15px;white-space:nowrap}
-.esc button:last-child{border-bottom:1px solid var(--seam)}.esc button:hover{background:var(--panel-2)}.esc button:active{background:var(--key-3)}.esc button[aria-pressed=true]{box-shadow:none;background:var(--screen);color:var(--c);font-weight:700}
-.hist h2{font-size:17px;letter-spacing:0;line-height:1.25}.hist p{font-size:var(--t-sm);line-height:1.45;margin-top:var(--space-2xs)}.hist ol{margin-top:var(--space-xs);padding-left:20px;font-size:var(--t-sm);line-height:1.45}.hist li+li{margin-top:var(--space-2xs)}
-.glare{grid-area:glare;display:grid;grid-template-columns:112px minmax(0,1fr);gap:var(--gap)}
-#mw{display:grid;place-items:center;border-radius:3px;background:var(--key);color:var(--mute);font-weight:700;font-size:var(--t-sm);line-height:1.2;text-align:center;padding:var(--space-xs)}#mw.w{background:var(--warn);color:var(--ink)}#mw.c{background:var(--caut);color:var(--ink)}
-.fcu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 92px;gap:var(--gap)}
-.fcu>div{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;grid-template-rows:36px 44px;gap:2px}
-.fcu b{grid-area:1/1/2/4;display:grid;place-items:center;background:var(--screen);border-radius:3px 3px 0 0;color:var(--c);font:700 23px/1 var(--body)}
-.fcu .k{padding:0;border-radius:0}.fcu .md{grid-area:2/2}.fcu .last{display:flex;flex-direction:column;gap:2px}.fcu .last .k{flex:1;min-height:40px}
-.pfd,.ew{background:var(--screen);border-radius:6px;overflow:hidden}
-.pfd{grid-area:pfd;display:grid;align-content:center}.pfd canvas{display:block;width:100%;aspect-ratio:1}
-.ewd{grid-area:ewd;display:flex;flex-direction:column;gap:var(--space-xs);min-height:0}
-.ew{flex:1 1 0;min-height:360px;display:flex;flex-direction:column;padding:var(--space-sm);font:400 13.5px/1.45 var(--mono)}
-#eng svg{width:100%;max-width:440px;margin:0 auto;font:400 14px var(--body)}#eng text{fill:var(--ink)}#eng .cy{fill:var(--c)}#eng .gr{fill:var(--g)}#eng .re{fill:var(--r)}#eng .am{fill:var(--a)}
-.dial{fill:none;stroke:var(--ink);stroke-width:1.6}.dial.red{stroke:var(--r);stroke-width:4}.ndl{stroke:var(--g);stroke-width:3}.ndl.re{stroke:var(--r)}
-#al{flex:1 1 0;overflow:auto;min-height:0;border-top:1px solid var(--line);margin-top:var(--space-xs);padding-top:var(--space-xs)}#al div{white-space:pre-wrap;overflow-wrap:anywhere}
-.mst{display:grid;grid-template-columns:1fr 1fr;gap:2px}.mst .k{min-height:40px}
-.stk{grid-area:stk;display:flex;flex-direction:column;gap:var(--space-sm)}
-.pad{position:relative;aspect-ratio:1;background:var(--panel-2);border-radius:6px;touch-action:none;cursor:grab}.pad:active{cursor:grabbing}
-.pad::before{content:"";position:absolute;inset:0;background:linear-gradient(var(--seam),var(--seam)) 50%/1px 72% no-repeat,linear-gradient(var(--seam),var(--seam)) 50%/72% 1px no-repeat}
-.pad::after{content:"";position:absolute;inset:29%;border:1px solid var(--seam)}
-#knob{position:absolute;width:48px;height:48px;translate:-50% -50%;border-radius:50%;background:var(--ink);left:50%;top:50%;z-index:1}.pad span{position:absolute;font-size:var(--t-sm);left:0;right:0;text-align:center;color:var(--ink-2)}
-.thr{display:grid;grid-template-columns:1fr auto;font-size:var(--t-sm);align-items:center}.thr #tl{font-weight:700}.thr input{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--ink)}
-.tim{margin-top:auto;display:flex;flex-wrap:wrap;gap:2px}.tim .k{flex:1 1 auto}
-.ped{grid-area:ped;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr) minmax(0,.9fr) minmax(0,2fr);gap:var(--space-lg);border-top:1px solid var(--seam);padding-top:var(--space-md)}
-.row{display:flex;flex-wrap:wrap;gap:2px;align-content:start}.row>span{flex:1 0 100%;font-size:var(--t-sm);margin-bottom:var(--space-2xs)}.row .k{flex:1;padding:0 var(--space-xs)}
-.wx{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--space-lg)}.wx p{font-size:var(--t-sm);line-height:1.45}
-.sld{display:grid;grid-template-columns:86px minmax(0,1fr) 40px;gap:var(--space-xs);align-items:center;font-size:var(--t-sm);min-height:36px}.sld input{width:100%;margin:0;accent-color:var(--ink)}.sld output{text-align:right}
+/* Cabina: mandos de cristal sobre un exterior que se inclina con el avion. Las pantallas son negras y opacas.
+ * Fuera de las pantallas, el color solo marca un estado encendido. */
+#cab{--f-1:13px;--f-2:15px;--f-3:22px;--txt:#f2f6fc;--txt-2:#c3d0e4;--edge:rgba(178,208,255,.2);--gap:16px;--row:clamp(460px,100svh - 340px,48vw);
+ position:relative;isolation:isolate;overflow:hidden;min-height:100svh;padding:20px 0 24px;background:#050b1c;color:var(--txt);font:400 var(--f-2)/1.4 Saira,Verdana,sans-serif;font-variant-numeric:tabular-nums}
+#sky{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+#cab .wrap{max-width:1808px}#cab p{color:var(--txt-2);text-wrap:pretty}
+#cab h1,#cab h2{font-size:var(--f-3);font-weight:400;letter-spacing:0;line-height:1.2}
+.gs{border-radius:18px;background:linear-gradient(165deg,rgba(150,186,240,.14),rgba(70,105,170,.03) 42%,rgba(110,150,220,.1)),rgba(8,17,40,.54);-webkit-backdrop-filter:blur(12px) saturate(1.6);backdrop-filter:blur(12px) saturate(1.6);
+ position:relative;box-shadow:0 10px 30px rgba(1,4,14,.35)}
+.gs::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:linear-gradient(145deg,rgba(235,244,255,.8),rgba(170,200,250,.16) 28%,rgba(170,200,250,.1) 66%,rgba(215,232,255,.5));-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+#cab .k{position:relative;min-height:40px;min-width:0;padding:6px 8px 0;border-radius:10px;background:rgba(168,200,255,.09);box-shadow:inset 0 0 0 1px rgba(178,208,255,.13);color:var(--txt);font-size:var(--f-1);line-height:1.2}
+#cab .k::before{content:"";position:absolute;top:7px;left:50%;width:16px;height:2px;margin-left:-8px;background:rgba(200,218,245,.3)}
+#cab .k:hover{background:rgba(168,200,255,.18)}#cab .k:active{background:rgba(168,200,255,.05)}
+#cab .k[aria-pressed=true]{color:var(--txt);background:rgba(168,200,255,.2);box-shadow:inset 0 0 0 1px rgba(200,222,255,.34)}#cab .k[aria-pressed=true]::before{background:var(--g)}
+#cab .row .k[aria-pressed=true]::before{background:var(--txt)}#cab #en .k[aria-pressed=true]{background:rgba(168,200,255,.09);box-shadow:inset 0 0 0 1px rgba(178,208,255,.13)}#cab #en .k[aria-pressed=true]::before{background:rgba(200,218,245,.3)}#cab #en .k[aria-pressed=false]{background:rgba(168,200,255,.26)}#cab #en .k[aria-pressed=false]::before{background:var(--txt)}
+#cab .pm{padding:0;font-size:var(--f-2)}#cab .pm::before{display:none}
+.lb{font-size:var(--f-1);color:var(--txt-2)}
+
+.hd{display:grid;grid-template-columns:232px minmax(0,1fr) auto;gap:var(--gap);align-items:start;height:76px}
+#cab .hd p{font-size:var(--f-1);margin-top:4px;color:#fff}
+.tim{display:flex;gap:8px}#cab .tim .k{min-width:96px;background:rgba(20,38,78,.82)}#cab .tim .k:hover{background:rgba(44,68,118,.9)}#cab .tim .k[aria-pressed=true]{background:rgba(62,92,150,.9)}
+.deck{display:grid;gap:var(--gap);grid-template:"mw fcu fcu fcu" 100px "brief pfd ewd stk" var(--row) "ped ped ped ped" auto/232px var(--row) minmax(0,1fr) 216px}
+#mw{grid-area:mw;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px}
+#mw span{display:grid;place-content:center;border-radius:10px;font-size:var(--f-1);line-height:1.25;text-align:center;color:#9aa9c1;box-shadow:inset 0 0 0 1px rgba(178,208,255,.13)}
+#mw.w .w{background:var(--warn);color:#fff}#mw.c .c,#mw.w.c .c{background:var(--caut);color:#fff}
+.fcu{grid-area:fcu;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 184px;gap:24px;padding:10px}
+.fcu>div{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;grid-template-rows:32px 40px;gap:8px 6px}
+.fcu .q{grid-area:1/1/2/4;display:flex;align-items:baseline;justify-content:flex-end;gap:8px;padding:0 12px;background:#000;border-radius:8px;color:var(--c);font:400 22px/36px 'B612 Mono',monospace;height:32px}
+.fcu .q span{font:400 var(--f-1)/36px B612,sans-serif;width:28px}.fcu .md{grid-area:2/2}
+.fcu .last{grid-template:1fr/1fr 1fr;gap:8px}#cab .fcu .last .k{height:100%}
+.pfd,.ew{background:#000;border-radius:18px;overflow:hidden;box-shadow:0 0 0 1px var(--edge)}
+.pfd{grid-area:pfd}.pfd canvas{display:block;width:100%;aspect-ratio:1}
+.brief{grid-area:brief;display:flex;flex-direction:column;gap:var(--gap);min-height:0}
+.esc{display:grid;gap:6px;padding:10px}#cab .esc .k{padding:0 14px 0 26px;min-height:36px;text-align:left;font-size:var(--f-2)}
+#cab .esc .k::before{left:12px;top:11px;width:2px;height:14px;margin:0}#cab .esc .k[aria-pressed=true]::before{background:var(--txt)}
+#escm{display:none}
+.st{padding:14px;flex:1;min-height:0;overflow:auto}.st i{display:flex;gap:6px;margin-bottom:10px}.st i b{flex:1;height:2px;background:rgba(200,218,245,.25)}.st i b.on{background:var(--txt)}#hist p{font-size:var(--f-2);line-height:1.45;color:var(--txt)!important}
+.ewd{grid-area:ewd;display:grid;grid-template-rows:minmax(0,1fr) 40px;gap:12px;min-height:0;min-width:0}
+.ew{display:flex;flex-direction:column;padding:12px 14px;font:400 13px/18px B612,sans-serif;min-height:0}
+#eng svg{width:100%;max-width:400px;margin:0 auto;font:400 13px B612,sans-serif}#eng text{fill:#fff}#eng .cy{fill:var(--c)}#eng .gr{fill:var(--g)}#eng .re{fill:var(--r)}#eng .am{fill:var(--a)}#eng .bx{fill:none;stroke:#59636f}#eng .bx.am{stroke:var(--a)}
+.dial{fill:none;stroke:#fff;stroke-width:1}.dial.red{stroke:var(--r);stroke-width:3}.ndl{stroke:var(--g);stroke-width:2}.ndl.re{stroke:var(--r)}
+#al{flex:1 1 0;overflow:auto;min-height:0;border-top:1px solid #59636f;margin-top:10px;padding-top:8px;display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:14px;align-content:stretch;scrollbar-width:thin;scrollbar-color:#59636f #000}
+#al>div+div{border-left:1px solid #59636f;padding-left:12px}#al .ac{display:flex;gap:6px;align-items:baseline;padding-left:10px}#al .ac u{flex:1;min-width:8px;border-bottom:1px dotted currentColor;opacity:.6}#al .ac span{text-align:right}
+.mst{display:grid;grid-template-columns:1fr 1fr;gap:8px}#cab .mst .k{background:rgba(24,42,82,.72)}#cab .mst .k:hover{background:rgba(44,68,118,.8)}
+.stk{grid-area:stk;display:grid;grid-template-rows:auto minmax(0,1fr);gap:var(--gap);min-height:0}
+.stk>div{padding:12px 14px}.stk .lb{display:flex;justify-content:space-between}#tl{color:var(--txt)}
+.pad{position:relative;aspect-ratio:1;margin-top:8px;touch-action:none;-webkit-user-select:none;user-select:none;cursor:grab}.pad:active{cursor:grabbing}.pad svg{width:100%;height:100%;overflow:visible}
+.pad path,.pad line,.qd line{fill:none;stroke:#8fa3c2;stroke-width:1;vector-effect:non-scaling-stroke}.pad .lv{stroke:#fff;stroke-width:2}
+.pad text{fill:var(--txt-2);font-size:13px;text-anchor:middle}
+.thr{display:flex;flex-direction:column}.qd{position:relative;flex:1;min-height:0;margin-top:10px}
+.qd ol{list-style:none;position:absolute;inset:11px 0 11px 76px;padding:0;font-size:var(--f-1);line-height:1;color:var(--txt-2)}.qd li{position:absolute;translate:0 50%}.qd li::before{content:"";position:absolute;right:calc(100% + 8px);top:50%;width:12px;height:1px;background:#8fa3c2}.qd li.on{color:var(--txt)}.qd li.on::before{background:#fff;height:2px}
+.qd input{position:absolute;inset:0 auto 0 0;width:56px;height:100%;margin:0;-webkit-appearance:none;appearance:none;writing-mode:vertical-lr;direction:rtl;background:linear-gradient(#8fa3c2,#8fa3c2) 50%/1px 100% no-repeat;cursor:ns-resize;touch-action:none}
+.qd input::-webkit-slider-thumb{-webkit-appearance:none;width:52px;height:22px;border:2px solid #fff;border-radius:6px;background:linear-gradient(#fff,#fff) 50%/28px 1px no-repeat,#1b2c50}
+.qd input::-moz-range-thumb{box-sizing:border-box;width:52px;height:22px;border:2px solid #fff;border-radius:6px;background:linear-gradient(#fff,#fff) 50%/28px 1px no-repeat,#1b2c50}
+.ped{grid-area:ped;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,.8fr) minmax(0,.8fr) minmax(0,1.9fr);gap:24px;padding:10px 14px 12px}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-rows:auto 1fr;gap:8px}.row>.lb{grid-column:1/-1;white-space:nowrap}.row .k{grid-row:2}
+.wx{display:grid;grid-template-columns:1fr 1fr;gap:24px}.sld{display:grid;grid-template-columns:1fr auto;gap:8px;font-size:var(--f-1);color:var(--txt-2)}.sld output{color:var(--txt)}
+.sld input{grid-column:1/-1;width:100%;height:40px;margin:0;-webkit-appearance:none;appearance:none;background:linear-gradient(#8fa3c2,#8fa3c2) 0 50%/100% 1px no-repeat;cursor:ew-resize}
+.sld input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:26px;border:2px solid #fff;border-radius:5px;background:#1b2c50}.sld input::-moz-range-thumb{box-sizing:border-box;width:16px;height:26px;border:2px solid #fff;border-radius:5px;background:#1b2c50}
+.tabs,#strip{display:none}
 
 /* Leyes */
 .vs{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:var(--space-xl);align-items:end;margin-top:var(--space-xl)}
@@ -114,34 +140,51 @@ footer.band{padding:var(--space-xl) 0}footer p{font-size:15px;max-width:75ch}
 #vc{flex:1;overflow:auto;padding:var(--space-sm) 0 var(--space-2xl)}#vc div{display:flex;white-space:pre;width:max-content;min-width:100%}#vc i{flex:none;width:58px;text-align:right;padding-right:var(--space-md);color:var(--mute);font-style:normal;user-select:none}#vc .hit{background:var(--panel-2)}#vc .cm{color:var(--g)}
 
 @media(max-width:1120px){
- .deck{grid-template:"esc esc" auto "glare glare" auto "pfd ewd" auto "stk hist" auto "ped ped" auto/minmax(0,1fr) minmax(0,1fr)}
- .brief{display:contents}.esc{grid-area:esc;flex-flow:row wrap;gap:2px}.esc button,.esc button:last-child{border:0;background:var(--panel-2);min-height:44px}.hist{grid-area:hist}
- .pad{max-width:320px}.ped,.wx{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ped .wx{grid-column:1/-1}
  .fg,.vs,.qg,.fd{grid-template-columns:minmax(0,1fr)}.big{grid-template-columns:1fr 1fr}}
-@media(pointer:coarse){.k,.esc button,.fcu .last .k,.mst .k{min-height:44px}.fcu>div{grid-template-columns:44px minmax(0,1fr) 44px}}
+@media(pointer:coarse){.k,#cab .k,#cab .esc .k{min-height:44px}}
 @media(max-width:720px){:root{--space-3xl:72px}
- .wrap{padding:0 var(--space-md)}.hd{grid-template-columns:minmax(0,1fr);gap:var(--space-md)}
- .deck{grid-template:"esc" auto "pfd" auto "stk" auto "hist" auto "ewd" auto "glare" auto "ped" auto/minmax(0,1fr)}
- .ew{min-height:330px}.stk{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}.stk .pad{grid-row:1/3}.tim{flex-direction:column}
- .glare,.big,.wx{grid-template-columns:minmax(0,1fr)}#mw{min-height:44px}.fcu{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.fcu .last{grid-column:1/-1;flex-direction:row}.fcu>div{grid-template-columns:44px minmax(0,1fr) 44px}
+ .wrap{padding:0 var(--space-md)}.big{grid-template-columns:minmax(0,1fr)}
  .fc{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.arc article{grid-template-columns:minmax(0,1fr) auto}.arc p,.arc details{grid-column:1/-1}.arc h3{grid-row:1}.arc article>.k{grid-area:1/2}
  thead{display:none}tr{display:block;padding:var(--space-sm) 0;border-bottom:1px solid var(--line)}td,td:first-child,#law .au{display:block;border:0;padding:var(--space-2xs) 0;width:auto}td[data-l]::before{content:attr(data-l) ": ";color:var(--mute)}#law td.au::before{display:block}}
+@media(max-width:1180px){#cab{--row:calc(50vw - 32px)}
+ .deck{grid-template:"fcu fcu fcu" auto "pfd pfd ewd" minmax(var(--row),auto) "brief stk stk" auto "ped ped ped" auto/minmax(0,1fr) 0 minmax(0,1fr)}.deck{column-gap:8px}
+ #mw{display:none}#al{min-height:112px}.fcu{gap:12px;grid-template-columns:repeat(4,minmax(0,1fr)) 120px}.fcu .last{grid-template:1fr 1fr/1fr}.hd{grid-template-columns:180px minmax(0,1fr) auto}#cab .tim .k{min-width:76px}
+ .stk{grid-template:minmax(0,1fr)/1fr 1fr}.ped{grid-template-columns:1.4fr 1fr 1fr}.wx{grid-column:1/-1}}
+@media(max-width:720px){#cab{--gap:8px;padding:8px 0;--row:auto}#cab .wrap{padding:0 12px}
+ .hd{grid-template-columns:minmax(0,1fr) auto;height:auto;margin-bottom:8px;gap:8px}.hd>div:first-child,.hd>div:nth-child(2){display:none}#escm{display:block;min-height:44px;width:100%;padding:0 12px;border:0;border-radius:10px;background:rgba(24,42,82,.72);box-shadow:inset 0 0 0 1px var(--edge);font-size:var(--f-2);color:var(--txt)}#escm option{background:#0d1a36}
+ #cab .k{min-height:44px}#cab .tim .k{min-width:44px;padding:0 10px}.tim .k::before{display:none}.tim{gap:6px}.ds{display:none}
+ .deck{gap:8px;grid-template:"pfd" auto "strip" 44px "tabs" 44px "dock" 276px/minmax(0,1fr)}
+ .pfd{justify-self:center;width:min(100%,max(280px,100svh - 478px))}
+ #strip{grid-area:strip;display:grid;grid-template-columns:auto auto minmax(0,1fr) 14px;gap:14px;align-items:center;width:100%;border:0;border-radius:12px;padding:0 14px;background:#000;box-shadow:0 0 0 1px var(--edge);font:400 13px/1 B612,sans-serif;text-align:left;white-space:nowrap;color:#fff}#strip b{font:400 15px B612,sans-serif}#sa{overflow:hidden;text-overflow:ellipsis;text-align:right}
+ #strip svg{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:1.5}[data-tab=ecam] #strip svg{rotate:180deg}
+ .tabs{grid-area:tabs;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#cab .tabs .k{padding:6px 2px 0;background:rgba(24,42,82,.72)}#cab .tabs .k[aria-pressed=true]{background:rgba(62,92,150,.85)}#cab .tabs .k[aria-pressed=true]::before{background:var(--txt)}
+ .stk,.fcu,.ped,.brief,.ewd{grid-area:dock;display:none}
+ [data-tab=vuelo] .stk{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) 132px;gap:8px}[data-tab=fcu] .fcu,[data-tab=sis] .ped,[data-tab=ecam] .ewd{display:grid}[data-tab=guia] .brief{display:flex}
+ .stk>div{padding:10px 12px}.pad{height:226px;max-width:100%;margin:4px auto 0}.qd input{width:52px}.qd ol{left:66px}
+ .fcu{grid-template-columns:1fr 1fr;gap:12px;align-content:space-between}.fcu>div{grid-template-columns:44px minmax(0,1fr) 44px;grid-template-rows:32px 44px}.fcu .last{grid-column:1/-1;grid-template:44px/1fr 1fr}
+ .ped{grid-template-columns:1fr 1fr;gap:8px 16px;padding:10px 12px}.ped #fl,.wx{grid-column:1/-1}.wx{gap:16px}.row{gap:4px 6px}.sld{gap:0 8px}
+ .esc{display:none}#cab .gd{display:block!important;margin-bottom:14px}
+ .ewd{gap:8px;grid-template-rows:minmax(0,1fr) 44px}.ew{overflow:auto}#al{flex:none;overflow:visible;order:-1;border:0;margin:0 0 10px;padding:0}}
+@media(max-width:360px){#x4{display:none}#cab .tabs .k{font-size:12px}#escm{padding:0 6px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<section class="band panel" id="cab"><div class="wrap">
- <header class="hd"><div><b>Airbus SysSim</b><p>Simulador en C++ de Santiago Quintana. Aquí corre su núcleo original.</p></div><h1>Quién manda cuando jalas la palanca</h1></header>
+<section id="cab" data-tab="vuelo"><canvas id="sky" aria-hidden="true"></canvas><div class="wrap">
+ <header class="hd"><div><h1>Airbus SysSim</h1><p>Santiago Quintana</p></div><div><h2 id="ht"></h2><p id="hp"></p></div>
+  <select id="escm" aria-label="Escenario"></select>
+  <div class="tim"><button class="k" id="pau" type="button" aria-pressed="false">Pausa</button><button class="k" id="x4" type="button" aria-pressed="false" aria-label="Rápido, cuatro veces"><span class="ds">Rápido </span>×4</button><button class="k" id="rei" type="button">Reiniciar</button></div></header>
  <div class="deck">
-  <div class="brief"><div class="esc" id="esc" role="group" aria-label="Escenarios"></div><div class="hist" id="hist" aria-live="polite"></div></div>
-  <div class="glare"><div id="mw">SIN AVISOS</div><div class="fcu" id="fcu"></div></div>
+  <div class="gs" id="mw" role="status"><span class="w">MASTER<br>WARN</span><span class="c">MASTER<br>CAUT</span></div>
+  <div class="gs fcu" id="fcu"></div>
+  <div class="brief"><div class="gs esc" id="esc" role="group" aria-label="Escenarios"></div><div class="gs st"><div class="gd" hidden><h2 id="gt"></h2><p id="gp"></p></div><div id="hist" aria-live="polite"></div></div></div>
   <div class="pfd"><canvas id="pfd" role="img" aria-label="Pantalla primaria de vuelo"></canvas></div>
+  <button id="strip" type="button" aria-expanded="false"><span>N1 <b class="gr" id="s1"></b></span><span>EGT <b class="gr" id="s2"></b></span><span id="sa"></span><svg viewBox="0 0 14 14"><path d="M2 9l5-5 5 5"/></svg></button>
+  <div class="tabs" role="group" aria-label="Mandos"><button class="k" type="button" data-t="vuelo">Palanca</button><button class="k" type="button" data-t="fcu">Autopiloto</button><button class="k" type="button" data-t="sis">Sistemas</button><button class="k" type="button" data-t="guia">Guía</button></div>
   <div class="ewd"><div class="ew"><div id="eng"></div><div id="al" role="log" aria-label="Avisos del ECAM" tabindex="0"></div></div><div class="mst"><button class="k" id="clr" type="button" title="Ocultar avisos">CLR</button><button class="k" id="rcl" type="button" title="Recuperar avisos ocultos que siguen activos">RCL</button></div></div>
-  <div class="stk"><div class="pad" id="pad" tabindex="0" role="application" aria-label="Palanca. Flecha abajo jala y sube la nariz; flecha arriba empuja; izquierda y derecha alabean"><span style="top:6px">empujar</span><span style="bottom:6px">jalar</span><div id="knob"></div></div>
-   <div class="thr"><span>Empuje</span><span id="tl">CLIMB</span><input id="thr" type="range" min="0" max="1" step="0.01" aria-label="Empuje"></div>
-   <div class="tim"><button class="k" id="pau" type="button" aria-pressed="false">Pausa</button><button class="k" id="x4" type="button" aria-pressed="false">Rápido ×4</button><button class="k" id="rei" type="button">Reiniciar</button></div></div>
-  <div class="ped"><div class="row" id="fl"><span>Flaps</span></div><div class="row" id="gr"><span id="gl">Tren</span></div><div class="row" id="en"><span>Motores</span></div>
-   <div class="wx"><div id="cli"></div><p>La turbulencia mueve la nariz, las alas y la velocidad. La cizalladura solo actúa debajo de 1,500 pies. El viento no aparece porque falta calcular la velocidad sobre el suelo.</p></div></div>
+  <div class="stk"><div class="gs"><div class="lb"><span>Palanca</span></div><div class="pad" id="pad" tabindex="0" role="application" aria-label="Palanca. Flecha abajo jala y sube la nariz; flecha arriba empuja; izquierda y derecha alabean"><svg viewBox="0 0 188 188"><path d="M15 33V15H33M155 15h18V33M173 155v18H155M33 173H15V155M94 46v96M46 94h96M90 70h8M90 118h8M70 90v8M118 90v8"/><text x="94" y="24">empujar</text><text x="94" y="173">jalar</text><line id="kl" class="lv" x1="94" y1="94"/><path id="knob" class="lv" d="M-16 0H-5M5 0H16M0-16V-5M0 5V16M-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0"/></svg></div></div>
+   <div class="gs thr"><div class="lb"><span>Empuje</span><span id="tl"></span></div><div class="qd"><input id="thr" type="range" min="0" max="1" step="0.01" aria-label="Empuje"><ol id="tz" aria-hidden="true"></ol></div></div></div>
+  <div class="gs ped"><div class="row" id="fl"><span class="lb">Flaps</span></div><div class="row" id="gr"><span class="lb" id="gl">Tren</span></div><div class="row" id="en"><span class="lb">Motores</span></div><div class="wx" id="cli"></div></div>
  </div>
 </div></section>
 
@@ -183,76 +226,103 @@ function make(sc){const x=new WebAssembly.Instance(MOD,{wasi_snapshot_preview1:n
 /* escenarios */
 const ap=s=>{const n=s.in;n[I.spd]=n[I.hdg]=n[I.alt]=n[I.ath]=1;n[I.tspd]=250;n[I.talt]=10000};
 const ESC=[
- {b:'Vuelo libre',t:'Crucero a 10,000 pies',k:'El piloto automático mantiene velocidad, rumbo y altitud.',s:['Mueve la palanca más de la mitad: el piloto automático se desconecta y vuelas a mano.','Prueba flaps, tren y empuje: cada uno cambia la resistencia.','Inyecta una falla más abajo y mira cómo cambia la ley de control.'],i(){const s=make(1);ap(s);return s}},
- {b:'Protección',t:'Jalar de más en ley normal',k:'Motores en ralentí y palanca jalada. La protección cuida el ángulo de ataque, no la energía.',s:['La nariz sube, la velocidad cae y el ángulo de ataque crece.','La protección espera a bajar de 200 kt: el ángulo alcanza a pasar de 14° y entonces aparece A.PROT.','El PRIM reduce tu orden y el ángulo se asienta cerca de 12°.','La velocidad sigue cayendo: al segundo 45 vas a unos 71 kt y bajas a más de 2,400 pies por minuto. Para salir, empuja la palanca y da empuje.'],i(){const s=make(1);s.in[I.thr]=0;s.in[I.pitch]=.12;return s}},
- {b:'Sin protección',t:'La misma maniobra en ley directa',k:'Sin los dos ELAC, lo que pides es lo que obtienes.',s:['El PFD muestra DIRECT LAW y el ECAM pide aterrizar pronto.','Nada detiene la nariz: llega a 30°.','Debajo de 160 kt entra A.FLOOR y pone los motores a tope.','Al segundo 26 aparece STALL. Empuja la palanca para salir.'],i(){const s=make(1);s.in[I.thr]=0;s.in[I.pitch]=.12;s.fault('elac1_fail',1);s.fault('elac2_fail',1);return s}},
- {b:'QF72',t:'Un sensor que miente',k:'La física está congelada: solo se mueven los datos y la respuesta del PRIM.',s:['El avión vuela nivelado a 180 kt, con 3° de ataque.','A los 4 segundos el sensor informa 20°. Es falso.','La protección le cree y manda el elevador 25° abajo.','El sistema funciona como se diseñó; el dato es el que está mal.'],i(){const s=make(1);s.in[I.ovr]=1;s.sen('ias',180);s.tick=t=>s.sen('aoa',t>4?20:3);return s}},
- {b:'Compensador loco',t:'Trim fuera de control',k:'El compensador sube medio grado por segundo por su cuenta, hasta 4°.',s:['Aparece PITCH TRIM RUNAWAY.','La nariz sube hasta 30° aunque no toques nada.','Debajo de 200 kt entra la protección alpha y la baja poco a poco: al minuto va en unos 17°.','Empuja la palanca para contrarrestarlo antes.','Quita un ELAC y repite: sin ley normal nadie baja la nariz y aparece STALL.'],i(){const s=make(1);s.fault('trim_runaway',1);return s}},
- {b:'Aproximación',t:'Del aviso de mil pies al suelo',k:'Descenso a 700 pies por minuto, 140 kt, CONF FULL y tren abajo. Dura cerca de minuto y medio.',s:['El GPWS canta 1000, 500, 400, 300, 200, 100, 50, 40, 30, 20 y 10.','Entre 20 y 10 pies se activa RETARD: quita potencia. A esta velocidad de descenso solo destella, porque el 10 lo tapa.','Si bajas a más de 1,500 pies por minuto, cambia a PULL UP.'],i(){const s=make(1),n=s.in;n[I.fl]=4;s.x.gear(1);s.run(10.2);s.sen('alt',1090);s.sen('ias',140);s.sen('vs',-700);s.sen('pitch',-2.9);s.sen('aoa',3);n[I.vs]=n[I.spd]=n[I.ath]=1;n[I.tvs]=-700;n[I.tspd]=140;return s}},
- {b:'Un motor',t:'Falla del motor 2',k:'El empuje queda de un solo lado.',s:['El avión se inclina hacia el motor apagado y gira. Si no haces nada, llega a 67° de alabeo.','El ECAM muestra ENG 2 FAIL y sus pasos.','Corrige con la palanca, o enciende HDG: el piloto automático se desvía al principio, regresa y sostiene el rumbo con las alas inclinadas hacia el motor vivo.'],i(){const s=make(1);s.in[I.e2]=0;return s}}
+ {b:'Vuelo libre',t:'Crucero a 10,000 pies',k:'El piloto automático mantiene velocidad, rumbo y altitud.',s:['Mueve la palanca más de la mitad: el piloto automático se desconecta y vuelas a mano.','Prueba flaps, tren y empuje: cada uno cambia la resistencia.','Inyecta una falla más abajo y mira cómo cambia la ley de control.'],w:(o,n)=>n[I.alt]||n[I.hdg]?0:n[I.fl]||o.gear?2:1,i(){const s=make(1);ap(s);return s}},
+ {b:'Protección',t:'Jalar de más en ley normal',k:'Motores en ralentí y palanca jalada. La protección cuida el ángulo de ataque, no la energía.',s:['La nariz sube, la velocidad cae y el ángulo de ataque crece.','La protección espera a bajar de 200 kt. Mientras, el ángulo pasa de 14°.','Aparece A.PROT: el PRIM reduce tu orden y el ángulo se asienta cerca de 12°.','La velocidad sigue cayendo, hasta unos 71 kt. Para salir, empuja la palanca y da empuje.'],w:(o,n,t)=>o.aprot?t>30?3:2:o.aoa>8?1:0,i(){const s=make(1);s.in[I.thr]=0;s.in[I.pitch]=.12;return s}},
+ {b:'Sin protección',t:'La misma maniobra en ley directa',k:'Sin los dos ELAC, lo que pides es lo que obtienes.',s:['El PFD muestra DIRECT LAW y el ECAM pide aterrizar pronto.','Nada detiene la nariz: llega a 30°.','Debajo de 160 kt entra A.FLOOR y pone los motores a tope.','Al segundo 26 aparece STALL. Empuja la palanca para salir.'],w:(o,n,t)=>TX.al.some(a=>a.id===300)?3:o.afloor?2:o.pitch>10?1:0,i(){const s=make(1);s.in[I.thr]=0;s.in[I.pitch]=.12;s.fault('elac1_fail',1);s.fault('elac2_fail',1);return s}},
+ {b:'QF72',t:'Un sensor que miente',k:'La física está congelada: solo se mueven los datos y la respuesta del PRIM.',s:['El avión vuela nivelado a 180 kt, con 3° de ataque.','A los 4 segundos el sensor informa 20°. Es falso.','La protección le cree y manda el elevador 25° abajo.','El sistema funciona como se diseñó; el dato es el que está mal.'],w:(o,n,t)=>t<4?0:t<7?1:t<12?2:3,i(){const s=make(1);s.in[I.ovr]=1;s.sen('ias',180);s.tick=t=>s.sen('aoa',t>4?20:3);return s}},
+ {b:'Compensador loco',t:'Trim fuera de control',k:'El compensador sube medio grado por segundo por su cuenta, hasta 4°.',s:['Aparece PITCH TRIM RUNAWAY.','La nariz sube hasta 30° aunque no toques nada.','Debajo de 200 kt entra la protección alpha y la baja poco a poco.','Repite y empuja la palanca antes. O quita un ELAC: nadie baja la nariz y aparece STALL.'],w:(o,n,t)=>o.aprot?t>60?3:2:o.pitch>10?1:0,i(){const s=make(1);s.fault('trim_runaway',1);return s}},
+ {b:'Aproximación',t:'Del aviso de mil pies al suelo',k:'Descenso a 700 pies por minuto, 140 kt, CONF FULL y tren abajo. Dura cerca de minuto y medio.',s:['El GPWS canta 1000, 500, 400, 300, 200, 100, 50, 40, 30, 20 y 10.','Entre 20 y 10 pies destella RETARD: quita potencia.','Si bajas a más de 1,500 pies por minuto, cambia a PULL UP.'],w:o=>o.vs<-1500?2:o.alt<=120?1:0,i(){const s=make(1),n=s.in;n[I.fl]=4;s.x.gear(1);s.run(10.2);s.sen('alt',1090);s.sen('ias',140);s.sen('vs',-700);s.sen('pitch',-2.9);s.sen('aoa',3);n[I.vs]=n[I.spd]=n[I.ath]=1;n[I.tvs]=-700;n[I.tspd]=140;return s}},
+ {b:'Un motor',t:'Falla del motor 2',k:'El empuje queda de un solo lado.',s:['El avión se inclina hacia el motor apagado y gira, hasta 67° de alabeo.','El ECAM muestra ENG 2 FAIL y sus pasos.','Corrige con la palanca, o enciende HDG: el piloto automático sostiene el rumbo.'],w:(o,n,t)=>t<4?0:t<12?1:2,i(){const s=make(1);s.in[I.e2]=0;return s}}
 ];
-let S,cur=0,T=0,pau=matchMedia('(prefers-reduced-motion:reduce)').matches,x4=false,vis=true,TX={call:'',al:[]};
-function load(i){cur=i;S=ESC[i].i();T=0;if(S.tick)S.tick(0);S.x.step(1e-4);S.read();TX=S.text();const e=ESC[i];document.querySelectorAll('#esc button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j));$('hist').innerHTML=`<h2>${e.t}</h2><p>${e.k}</p><ol>${e.s.map(x=>`<li>${x}</li>`).join('')}</ol>`;sync();paint()}
+let S,cur=0,T=0,stp=0,pau=matchMedia('(prefers-reduced-motion:reduce)').matches,x4=false,vis=true,TX={call:'',al:[]};
+function load(i){cur=i;S=ESC[i].i();T=0;if(S.tick)S.tick(0);S.x.step(1e-4);S.read();TX=S.text();const e=ESC[i];document.querySelectorAll('#esc button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j));$('ht').textContent=$('gt').textContent=e.t;$('hp').textContent=$('gp').textContent=e.k;$('escm').value=i;stp=0;trend=0;li=null;story();sync();paint()}
+const story=()=>{const e=ESC[cur].s;$('hist').innerHTML=`<i aria-hidden="true">${e.map((x,j)=>`<b${j<=stp?' class="on"':''}></b>`).join('')}</i><p>${e[stp]}</p>`};
+$('escm').innerHTML=ESC.map((e,i)=>`<option value="${i}">${e.b}</option>`).join('');$('escm').onchange=e=>{pau=false;load(+e.target.value)};
 $('esc').innerHTML=ESC.map(e=>`<button class="k" type="button">${e.b}</button>`).join('');
 $('esc').onclick=e=>{const b=e.target.closest('button');if(b){pau=false;load([...$('esc').children].indexOf(b))}};
 
+/* Exterior: cielo y luces de tierra detras del cristal. Usa el cabeceo, el alabeo, la altitud y la velocidad del nucleo */
+const sk=$('sky'),q=sk.getContext('2d'),LI=[];{let r=7;const R=()=>(r=r*16807%2147483647)/2147483647;for(let i=0;i<110;i++){const x=(R()-.5)*90,z=R()*40,a=R()*3.1,n=8+R()*16|0;for(let j=0;j<n;j++)LI.push([x+Math.cos(a)*j*.7+R()*.2,z+Math.sin(a)*j*.7,.35+R()*.65])}}
+let trip=0;
+function sky(d){const w=sk.clientWidth,h=sk.clientHeight,o=S.o,sm=w<=720;if(sk.width!==w||sk.height!==h){sk.width=w;sk.height=h}
+ trip=(trip+d*o.ias*.006)%40;const y=(sm?h*.32:79)+o.pitch*(sm?5:o.pitch<0?1.5:7),W=w+h,f=w*.5,al=.5+cl(o.alt/10000,0,2)*1.1;
+ q.setTransform(1,0,0,1,0,0);q.translate(w/2,sm?h*.32:79);q.rotate(-o.roll*Math.PI/180);q.translate(0,y-(sm?h*.32:79));
+ let G=q.createLinearGradient(0,-520,0,0);[[0,'#040a1b'],[.45,'#081736'],[.84,'#0d2a5a'],[.96,'#1b4a86'],[1,'#427fbe']].forEach(s=>G.addColorStop(...s));q.fillStyle=G;q.fillRect(-W,-2200,2*W,2200);
+ G=q.createLinearGradient(0,0,0,420);[[0,'#17335f'],[.12,'#0b1c3b'],[1,'#040a18']].forEach(s=>G.addColorStop(...s));q.fillStyle=G;q.fillRect(-W,0,2*W,2200);q.fillStyle='#6fa6dc';q.fillRect(-W,-.5,2*W,1);
+ q.fillStyle='#ffe9c4';for(const[x,z0,b]of LI){const z=(z0-trip+40)%40+.6,sx=f*x/z,sy=70*al*4/z;if(sy>h||Math.abs(sx)>W)continue;q.globalAlpha=b*Math.min(1,(41-z)/12)*.9;const s=z<6?2:1;q.fillRect(sx,sy+3,s,s)}q.globalAlpha=1}
+
 /* PFD */
-const cv=$('pfd'),g=cv.getContext('2d'),css=getComputedStyle(document.documentElement),K=Object.fromEntries('g c a r ink mute screen line warn sky earth tape yel'.split(' ').map(n=>[n,css.getPropertyValue('--'+n).trim()]));
-const FMA=['NORMAL','ALTN LAW','DIRECT LAW'];
-function pfd(){const o=S.o,n=S.in,px=Math.max(1,Math.round(cv.clientWidth*Math.min(2,devicePixelRatio||1)));if(cv.width!==px){cv.width=cv.height=px}
- const F=(n,b)=>g.font=`${b?700:400} ${n}px B612,sans-serif`,tx=(t,x,y,c,al='left')=>{g.fillStyle=c;g.textAlign=al;g.fillText(t,x,y)},ln=(c,w,...p)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();p.forEach(([a,b,x,y])=>{g.moveTo(a,b);g.lineTo(x,y)});g.stroke()},box=(x,y,w,h)=>{g.fillStyle=K.screen;g.strokeStyle=K.yel;g.lineWidth=2;g.beginPath();g.rect(x,y,w,h);g.fill();g.stroke()};
- g.setTransform(px/480,0,0,px/480,0,0);g.textBaseline='middle';g.fillStyle=K.screen;g.fillRect(0,0,480,480);
- if(S.f.has('total_electrical_fail')||S.f.has('partial_electrical_fail')){g.fillStyle=K.warn;g.fillRect(0,0,480,480);F(44,1);tx('UNRELIABLE',240,225,K.ink,'center');F(15);tx('ELEC FAULT - USE STANDBY INSTRUMENTS',240,275,K.ink,'center');return}
- /* FMA: cinco columnas, como en el avion */
- ln(K.line,1.5,[96,8,96,56],[192,8,192,56],[288,8,288,56],[392,8,392,56]);F(16,1);
- tx(n[I.ath]?(n[I.spd]?'SPD':'A/THR'):'MAN THR',48,20,n[I.ath]?K.g:K.ink,'center');if(n[I.alt]||n[I.vs])tx(n[I.alt]?'ALT':'V/S',144,20,K.g,'center');if(n[I.hdg])tx('HDG',240,20,K.g,'center');
- F(14,1);tx(FMA[o.law],340,20,o.law?K.a:K.g,'center');if(o.aprot||o.afloor)tx(o.aprot?'A.PROT':'A.FLOOR',340,44,K.a,'center');if(o.hsp)tx('HI SPD',240,44,K.a,'center');F(13);tx('AoA',436,20,K.ink,'center');F(16,1);tx(o.aoa.toFixed(1)+'°',436,44,o.aoa>12?K.r:o.aoa>8?K.a:K.g,'center');
- const cx=230,cy=232,r=124,pp=7,y0=106,y1=358;
- /* Horizonte */
- g.save();g.beginPath();g.roundRect(cx-r+6,cy-r-2,2*r-12,2*r+4,54);g.clip();g.translate(cx,cy);g.rotate(-o.roll*Math.PI/180);g.translate(0,o.pitch*pp);g.fillStyle=K.sky;g.fillRect(-400,-800,800,800);g.fillStyle=K.earth;g.fillRect(-400,0,800,800);ln(K.ink,2,[-400,0,400,0]);F(13);
- for(let p=-40;p<=40;p+=5){if(!p)continue;const w=p%10?14:34,y=-p*pp;ln(K.ink,2,[-w,y,w,y]);if(!(p%10)){tx(Math.abs(p),-w-6,y,K.ink,'right');tx(Math.abs(p),w+6,y,K.ink)}}
- g.restore();g.save();g.translate(cx,cy);for(const a of[-45,-30,-20,-10,0,10,20,30,45]){g.save();g.rotate(a*Math.PI/180);ln(K.ink,2,[0,-r+1,0,-r-(a%30?6:11)]);g.restore()}
- g.save();g.rotate(-cl(o.roll,-67,67)*Math.PI/180);g.strokeStyle=K.yel;g.lineWidth=2;g.beginPath();g.moveTo(0,-r+4);g.lineTo(-9,-r+18);g.lineTo(9,-r+18);g.closePath();g.stroke();g.restore();
- if(o.ias>60){const y=cl((o.pitch-Math.atan2(o.vs/60,o.ias*1.688)*57.3)*pp,-r+10,r-10);g.strokeStyle=K.g;g.lineWidth=2;g.beginPath();g.arc(0,y,8,0,7);g.moveTo(-20,y);g.lineTo(-8,y);g.moveTo(8,y);g.lineTo(20,y);g.moveTo(0,y-8);g.lineTo(0,y-15);g.stroke()}
- box(-86,-4,44,8);box(42,-4,44,8);box(-4,-4,8,8);g.restore();
+const cv=$('pfd'),g=cv.getContext('2d'),css=getComputedStyle(document.documentElement),K=Object.fromEntries('g c a r warn sky earth tape yel'.split(' ').map(n=>[n,css.getPropertyValue('--'+n).trim()]));K.w='#fff';K.k='#000';K.l='#59636f';K.m='#a9b4c0';
+const FMA=['NORMAL','ALTN LAW','DIRECT LAW'];let trend=0,li=null;
+function pfd(){const o=S.o,n=S.in,cw=cv.clientWidth,px=Math.max(1,Math.round(cw*Math.min(3,devicePixelRatio||1)));if(!cw)return;if(cv.width!==px)cv.width=cv.height=px;
+ /* Reticula de 480. R lleva una coordenada al pixel fisico; t1 y t2 son trazos de 1 y 2 px de pantalla */
+ const k=px/480,R=v=>Math.round(v*k)/k,t1=Math.max(1,Math.round(px/cw))/k,t2=2*t1;
+ const F=(n,m)=>g.font=`400 ${n}px ${m?"'B612 Mono',monospace":'B612,sans-serif'}`,tx=(t,x,y,c,al='left')=>{g.fillStyle=c;g.textAlign=al;g.fillText(t,x,R(y)+.5)};
+ const hl=(c,x,y,w,t=t1)=>{g.fillStyle=c;g.fillRect(R(x),R(y)-R(t/2),R(w),t)},vl=(c,x,y,h,t=t1)=>{g.fillStyle=c;g.fillRect(R(x)-R(t/2),R(y),t,R(h))},path=(c,t,p,fill)=>{g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));if(fill){g.closePath();g.fillStyle=fill;g.fill()}g.strokeStyle=c;g.lineWidth=t;g.stroke()};
+ const box=(x,y,w,h)=>{g.fillStyle=K.yel;g.fillRect(R(x),R(y),R(w),R(h));g.fillStyle=K.k;g.fillRect(R(x)+t2,R(y)+t2,R(w)-2*t2,R(h)-2*t2)};
+ g.setTransform(k,0,0,k,0,0);g.textBaseline='middle';g.fillStyle=K.k;g.fillRect(0,0,480,480);
+ if(S.f.has('total_electrical_fail')||S.f.has('partial_electrical_fail')){F(38);tx('UNRELIABLE',240,222,K.r,'center');F(15);tx('ELEC FAULT',240,262,K.a,'center');tx('USE STANDBY INSTRUMENTS',240,284,K.a,'center');return}
+ /* FMA: cinco columnas iguales */
+ for(const x of[96,192,288,384])vl(K.l,x,12,46);F(14);const M=(c,r,t,l)=>tx(t,48+96*c,r?46:23,l,'center');
+ M(0,0,n[I.ath]?(n[I.spd]?'SPEED':'A/THR'):'MAN THR',n[I.ath]?K.g:K.w);if(o.afloor)M(0,1,'A.FLOOR',K.a);if(n[I.alt]||n[I.vs])M(1,0,n[I.alt]?'ALT':'V/S',K.g);if(o.hsp)M(1,1,'HI SPD',K.a);if(n[I.hdg])M(2,0,'HDG',K.g);
+ M(3,0,FMA[o.law],o.law?K.a:K.g);if(o.aprot)M(3,1,'A.PROT',K.a);M(4,0,'AoA',K.w);F(16);M(4,1,o.aoa.toFixed(1)+'°',o.aoa>12?K.r:o.aoa>8?K.a:K.g);
+ const cx=236,cy=238,r=136,hw=112,pp=6.6,y0=110,y1=366,D=Math.PI/180;
+ /* Horizonte: circulo cortado a los lados */
+ g.save();g.beginPath();g.rect(cx-hw,cy-r,2*hw,2*r);g.clip();g.beginPath();g.arc(cx,cy,r,0,7);g.clip();g.translate(cx,cy);g.rotate(-o.roll*D);g.translate(0,R(o.pitch*pp));g.fillStyle=K.sky;g.fillRect(-400,-900,800,900);g.fillStyle=K.earth;g.fillRect(-400,0,800,900);hl(K.w,-400,0,800,t2);F(13);
+ for(let p=-60;p<=60;p++){const v=p*2.5;if(!p||Math.abs(v-o.pitch)>17)continue;const w=p%4?p%2?7:15:34;hl(K.w,-w,-v*pp,2*w,t2);if(!(p%4)){tx(Math.abs(v),-w-7,-v*pp,K.w,'right');tx(Math.abs(v),w+7,-v*pp,K.w)}}
+ g.restore();g.save();g.translate(cx,cy);for(const a of[-45,-30,-20,-10,10,20,30,45]){g.save();g.rotate(a*D);g.fillStyle=K.w;g.fillRect(-t1,-r-(a%30?7:11),t2,a%30?6:10);g.restore()}
+ path(K.yel,t1,[[0,-r-1],[-7,-r-12],[7,-r-12]],K.yel);g.save();g.rotate(-cl(o.roll,-67,67)*D);path(K.yel,t2,[[0,-r+3],[-8,-r+15],[8,-r+15],[0,-r+3],[-8,-r+15]]);g.restore();
+ if(o.ias>60){const y=R(cl((o.pitch-Math.atan2(o.vs/60,o.ias*1.688)*57.3)*pp,-r+12,r-12));g.strokeStyle=K.g;g.lineWidth=t2;g.beginPath();g.arc(0,y,7,0,7);g.stroke();hl(K.g,-21,y,14,t2);hl(K.g,7,y,14,t2);vl(K.g,0,y-15,8,t2)}
+ for(const s of[-1,1])path(K.yel,t2,[[s*104,-4],[s*64,-4],[s*64,13],[s*72,13],[s*72,4],[s*104,4],[s*104,-4],[s*64,-4]],K.k);g.restore();box(cx-5,cy-5,10,10);
  /* Velocidad, o BUSS si el dato no es confiable */
- if(o.buss){F(15,1);tx('BUSS',48,y0+12,K.a,'center');[['PITCH',o.pitch,o.bpmin,o.bpmax,'°',1],['THR',n[I.thr]*100,o.btmin*100,o.btmax*100,'%',0]].forEach(([l,v,a,b,u,d],i)=>{const y=y0+54+i*112,ok=v>=a-2&&v<=b+2;F(13);tx(l,48,y,K.ink,'center');F(19,1);tx(v.toFixed(d)+u,48,y+26,ok?K.g:K.r,'center');F(13);tx(a.toFixed(0)+' a '+b.toFixed(0),48,y+52,K.ink,'center')})}
- else{g.save();g.beginPath();g.rect(12,y0,80,y1-y0);g.clip();g.fillStyle=K.tape;g.fillRect(12,y0,58,y1-y0);const q=2.2,Y=v=>cy-(v-o.ias)*q;F(15);for(let v=Math.max(0,Math.floor((o.ias-70)/10)*10);v<o.ias+70;v+=10){g.fillStyle=K.ink;g.fillRect(62,Y(v)-1,8,2);if(!(v%20))tx(v,58,Y(v),K.ink,'right')}g.fillStyle=K.a;g.fillRect(72,Y(o.vls),4,400);g.fillStyle=K.r;g.fillRect(72,Y(o.vls-10),6,400);for(let v=o.vmax;v<o.vmax+150;v+=8)g.fillRect(72,Y(v)-7,6,7);if(n[I.spd]){g.fillStyle=K.c;const y=cl(Y(n[I.tspd]),y0+8,y1-8);g.beginPath();g.moveTo(71,y);g.lineTo(87,y-8);g.lineTo(87,y+8);g.fill()}g.restore();ln(K.ink,1.5,[12,y0,92,y0],[12,y1,92,y1]);box(8,cy-15,54,30);F(19,1);tx(Math.round(o.ias),57,cy,K.g,'right')}
- F(16,1);tx('M '+o.mach.toFixed(3),12,382,K.g);
- /* Altitud y velocidad vertical */
- g.save();g.beginPath();g.rect(374,y0,58,y1-y0);g.clip();g.fillStyle=K.tape;g.fillRect(374,y0,58,y1-y0);F(14);const q2=.28;for(let v=Math.max(0,Math.floor((o.alt-520)/100)*100);v<o.alt+520;v+=100){const y=cy-(v-o.alt)*q2;g.fillStyle=K.ink;g.fillRect(374,y-1,6,2);if(!(v%200))tx(Math.round(v/100),386,y,K.ink)}if(o.alt<560){g.fillStyle=K.r;g.fillRect(374,cy+o.alt*q2,58,400)}g.restore();ln(K.ink,1.5,[374,y0,432,y0],[374,y1,432,y1]);box(376,cy-15,66,30);F(18,1);tx(Math.round(o.alt),438,cy,K.g,'right');
- for(const v of[-6,-4,-2,0,2,4,6])ln(K.mute,1.5,[449,cy-v*18,455,cy-v*18]);const vc=Math.abs(o.vs)>4500?K.a:K.g;ln(vc,3,[478,cy,455,cy-cl(o.vs/6000,-1,1)*108]);F(14);tx((o.vs>=0?'+':'')+Math.round(o.vs/100)*100,474,382,vc,'right');
+ if(o.buss){F(15);tx('BUSS',48,y0+12,K.a,'center');[['PITCH',o.pitch,o.bpmin,o.bpmax,'°',1],['THR',n[I.thr]*100,o.btmin*100,o.btmax*100,'%',0]].forEach(([l,v,a,b,u,d],i)=>{const y=y0+58+i*108,ok=v>=a-2&&v<=b+2;F(13);tx(l,48,y,K.w,'center');F(19);tx(v.toFixed(d)+u,48,y+25,ok?K.g:K.r,'center');F(13,1);tx(a.toFixed(0)+' a '+b.toFixed(0),48,y+50,K.w,'center')})}
+ else{const s=2.2,Y=v=>cy-(v-o.ias)*s;g.save();g.beginPath();g.rect(14,y0,92,y1-y0);g.clip();g.fillStyle=K.tape;g.fillRect(14,y0,56,y1-y0);F(14,1);for(let v=Math.max(0,Math.floor((o.ias-70)/10)*10);v<o.ias+70;v+=10){hl(K.w,63,Y(v),7);if(!(v%20))tx(String(v).padStart(3,'0'),57,Y(v),K.w,'right')}
+  g.fillStyle=K.a;g.fillRect(R(73),R(Y(o.vls)),t2,400);g.fillStyle=K.r;g.fillRect(R(73),R(Y(o.vls-10)),3*t1,400);for(let v=o.vmax;v<o.vmax+150;v+=8)g.fillRect(R(73),R(Y(v)-7),3*t1,R(8));
+  if(Math.abs(trend)>3){const y=cl(Y(o.ias+trend),y0+3,y1-3);path(K.yel,t2,[[96,cy],[96,y]]);path(K.yel,t2,[[92,y+(trend>0?6:-6)],[96,y],[100,y+(trend>0?6:-6)]])}
+  if(n[I.spd]){const y=cl(Y(n[I.tspd]),y0+8,y1-8);path(K.c,t2,[[72,y],[86,y-7],[86,y+7],[72,y],[86,y-7]])}g.restore();vl(K.w,70,y0,y1-y0);hl(K.w,14,y0,72);hl(K.w,14,y1,72);box(10,cy-15,58,30);F(20,1);tx(String(Math.round(o.ias)).padStart(3,'0'),59,cy,K.g,'right')}
+ F(14);tx('M'+o.mach.toFixed(3).slice(1),14,386,K.g);
+ /* Altitud: numero cada 500 pies, marca cada 100 */
+ {const s=.2,Y=v=>cy-(v-o.alt)*s;g.save();g.beginPath();g.rect(384,y0,54,y1-y0);g.clip();g.fillStyle=K.tape;g.fillRect(384,y0,54,y1-y0);F(14,1);for(let v=Math.max(0,Math.floor((o.alt-700)/100)*100);v<o.alt+700;v+=100){hl(K.w,384,Y(v),v%500?6:10);if(!(v%500))tx(String(v/100).padStart(3,'0'),400,Y(v),K.w)}if(o.alt<700){g.fillStyle=K.r;g.fillRect(384,R(Y(0)),54,400)}if(n[I.alt]){const y=cl(Y(n[I.talt]),y0+8,y1-8);path(K.c,t2,[[384,y-12],[391,y-12],[391,y-5],[385,y],[391,y+5],[391,y+12],[384,y+12]])}g.restore();vl(K.w,384,y0,y1-y0);hl(K.w,378,y0,60);hl(K.w,378,y1,60);box(372,cy-15,76,30);F(20,1);tx(Math.round(o.alt),442,cy,K.g,'right')}
+ /* Velocidad vertical */
+ g.beginPath();[[454,y0],[466,y0],[474,y0+54],[474,y1-54],[466,y1],[454,y1]].forEach(([x,y],i)=>i?g.lineTo(R(x),R(y)):g.moveTo(R(x),R(y)));g.closePath();g.fillStyle=K.tape;g.fill();for(const v of[-6,-4,-2,-1,1,2,4,6])hl(K.w,454,cy-v*19,v%2?4:7);hl(K.yel,452,cy,10,t2);const vc=Math.abs(o.vs)>4500?K.a:K.g;path(vc,t2,[[474,cy],[456,R(cy-cl(o.vs/6000,-1,1)*114)]]);F(14,1);tx((o.vs<0?'−':'+')+String(Math.abs(Math.round(o.vs/100))*100).padStart(4,'0'),474,386,vc,'right');
  /* Rumbo */
- g.save();g.beginPath();g.rect(118,396,224,32);g.clip();g.fillStyle=K.tape;g.fillRect(118,396,224,32);F(14);const hd=o.hdg,hx=v=>cx+(v-hd)*5;for(let v=Math.floor(hd/5)*5-25;v<=hd+25;v+=5){g.fillStyle=K.ink;g.fillRect(hx(v)-1,396,2,v%10?5:9);if(!(v%10))tx(String(((v%360)+360)%360/10).padStart(2,'0'),hx(v),416,K.ink,'center')}if(n[I.hdg]){const x=hx(hd+((n[I.thdg]-hd+540)%360-180));g.fillStyle=K.c;g.beginPath();g.moveTo(x,396);g.lineTo(x-7,408);g.lineTo(x+7,408);g.fill()}g.restore();ln(K.yel,3,[cx,386,cx,402]);
- F(14);[['ELEV',12,o.elev,'elevator_jam'],['AIL',146,o.ail,'aileron_jam'],['TRIM',262,o.trim]].forEach(([l,x,v,f])=>{tx(l,x,458,K.mute);tx((v>=0?'+':'')+v.toFixed(1)+'°',x+l.length*8.6+8,458,f&&S.f.has(f)?K.a:K.ink)});tx('G '+o.nz.toFixed(2),470,458,K.ink,'right');
- if(TX.call){const c=TX.call,h=/PULL|WIND/.test(c),b=h?34:28;if(!(c==='PULL UP'&&(T*4|0)%2)){F(b,1);const w=g.measureText(c).width+30;g.fillStyle=K.screen;g.fillRect(cx-w/2,cy-92,w,b+18);tx(c,cx,cy-92+(b+18)/2,h?K.r:c==='RETARD'?K.a:K.g,'center')}}}
+ g.save();g.beginPath();g.rect(cx-hw,400,2*hw,30);g.clip();g.fillStyle=K.tape;g.fillRect(cx-hw,400,2*hw,30);F(14,1);const hd=o.hdg,hx=v=>cx+(v-hd)*5;for(let v=Math.floor(hd/5)*5-25;v<=hd+28;v+=5){vl(K.w,hx(v),400,v%10?5:8);if(!(v%10))tx(String(((v%360)+360)%360/10).padStart(2,'0'),hx(v),419,K.w,'center')}if(n[I.hdg]){const x=cl(hx(hd+((n[I.thdg]-hd+540)%360-180)),cx-hw+7,cx+hw-7);g.restore();g.save();path(K.c,t2,[[x,398],[x-6,388],[x+6,388],[x,398],[x-6,388]])}g.restore();hl(K.w,cx-hw,400,2*hw);vl(K.yel,cx,384,24,t2);
+ hl(K.l,14,444,460);[['ELEV',14,o.elev,'elevator_jam'],['AIL',138,o.ail,'aileron_jam'],['TRIM',254,o.trim],['G',392,o.nz]].forEach(([l,x,v,f])=>{F(13);tx(l,x,462,K.m);const w=g.measureText(l).width;F(14);tx(l==='G'?v.toFixed(2):(v<-.04?'−':'+')+Math.abs(v).toFixed(1)+'°',x+w+7,462,f&&S.f.has(f)?K.a:K.w)});
+ if(TX.call){const c=TX.call,h=/PULL|WIND/.test(c);if(!(c==='PULL UP'&&(T*4|0)%2)){F(h?32:26);const w=g.measureText(c).width+32;g.fillStyle=K.k;g.fillRect(R(cx-w/2),R(cy-94),R(w),44);tx(c,cx,cy-72,h?K.r:c==='RETARD'?K.a:K.g,'center')}}}
 
 /* ECAM y controles */
 let lastAl='';
 /* E/WD: arcos de N1 y EGT. Un solo juego de datos para los dos motores, igual que en el nucleo */
-const AX=[84,276],AR0=(cx,cy,r,a,b)=>{const p=d=>[cx+r*Math.cos(d*Math.PI/180),cy+r*Math.sin(d*Math.PI/180)].map(v=>v.toFixed(1)).join(' ');return`M${p(a)}A${r} ${r} 0 0 1 ${p(b)}`},dial=(id,cy,r,red)=>AX.map(x=>`<path class="dial" d="${AR0(x,cy,r,180,360)}"/><path class="dial red" d="${AR0(x,cy,r-2,180+180*red,360)}"/><line class="ndl" data-n="${id}" x1="${x-r*.66}" x2="${x-r-3}" y1="${cy}" y2="${cy}" data-x="${x}" data-y="${cy}"/><text data-v="${id}" x="${x}" y="${cy+3}" text-anchor="middle" font-size="17" font-weight="700"></text>`).join('');
-const mid=(y,a,b)=>`<text x="180" y="${y}" text-anchor="middle">${a}</text><text class="cy" x="180" y="${y+16}" text-anchor="middle" font-size="12">${b}</text>`,num=(id,y)=>AX.map(x=>`<text data-v="${id}" x="${x}" y="${y}" text-anchor="middle"></text>`).join('');
-$('eng').innerHTML=`<svg viewBox="0 0 360 190" role="img" aria-label="Diagrama de motores: N1, EGT, N2 y combustible">${dial('n1',50,42,95/110)}${mid(32,'N1','%')}${dial('egt',106,38,.8)}${mid(88,'EGT','°C')}${num('n2',134)}<text x="180" y="134" text-anchor="middle">N2</text>${num('ff',154)}<text x="180" y="154" text-anchor="middle">FF</text><text x="6" y="184" class="wh">FLAPS</text><text id="ef" x="58" y="184"></text><text id="eg" x="354" y="184" text-anchor="end"></text></svg>`;
-const EV=[...$('eng').querySelectorAll('[data-v]')],EN=[...$('eng').querySelectorAll('[data-n]')];
-function eng(o,n){const hot={n1:o.n1>95,egt:o.egt>800},tx={n1:o.n1.toFixed(1),egt:o.egt.toFixed(0),n2:o.n2.toFixed(1)+' %',ff:o.ff.toFixed(0)+' kg/h'},fr={n1:o.n1/110,egt:o.egt/1000};
- EV.forEach(e=>{e.textContent=tx[e.dataset.v];e.setAttribute('class',hot[e.dataset.v]?'re':'gr')});EN.forEach(e=>{const k=e.dataset.n;e.setAttribute('transform',`rotate(${(180*cl(fr[k],0,1)).toFixed(1)} ${e.dataset.x} ${e.dataset.y})`);e.setAttribute('class',hot[k]?'ndl re':'ndl')});
- $('ef').textContent=['CLEAN','CONF 1','CONF 2','CONF 3','CONF FULL'][n[I.fl]];$('ef').setAttribute('class','gr');$('eg').textContent='L/G '+['UP','DOWN','TRANSIT'][o.gear];$('eg').setAttribute('class',o.gear===2?'am':'gr')}
-function paint(){const o=S.o,n=S.in;pfd();
- eng(o,n);
- const w=TX.al.filter(a=>a.lv===2),c=TX.al.filter(a=>a.lv===1),m=TX.al.filter(a=>a.lv===0),ax=[...w,...c].flatMap(a=>a.ax);
- const h=w.map(a=>`<div class="re"><b>${esc(a.t)}</b></div>`).join('')+c.map(a=>`<div class="am">${esc(a.t)}</div>`).join('')+(ax.length?'<div class="wh" style="margin-top:8px">ECAM ACTIONS</div>'+ax.map(x=>`<div class="cy">${esc(x)}</div>`).join(''):'')+m.map(a=>`<div class="gr" style="margin-top:4px">${esc(a.t)}</div>`).join('');if(h!==lastAl){$('al').innerHTML=h;lastAl=h}
- $('mw').className=o.mw?'w':o.mc?'c':'';$('mw').textContent=o.mw?'MASTER WARN':o.mc?'MASTER CAUT':'SIN AVISOS';
- $('tl').textContent=n[I.ath]?'A/THR':n[I.thr]<.2?'IDLE':n[I.thr]<.4?'LOW':n[I.thr]<.7?'CLIMB':n[I.thr]<.9?'MAX':'TOGA';$('gl').textContent='Tren: '+['arriba','abajo','en tránsito'][o.gear];
- $('knob').style.left=50+n[I.roll]*42+'%';$('knob').style.top=50+n[I.pitch]*42+'%';
+const AX=[68,240],A0=160,AS=220,at=(cx,cy,r,a)=>[cx+r*Math.cos(a*Math.PI/180),cy+r*Math.sin(a*Math.PI/180)].map(v=>v.toFixed(2)).join(' '),AR0=(cx,cy,r,a,b)=>`M${at(cx,cy,r,a)}A${r} ${r} 0 ${b-a>180?1:0} 1 ${at(cx,cy,r,b)}`,
+ dial=(id,cy,r,red,tk)=>AX.map(x=>`<path class="dial" d="${AR0(x,cy,r,A0,A0+AS)}"/><path class="dial red" d="${AR0(x,cy,r-1.5,A0+AS*red,A0+AS)}"/><path class="dial" d="${tk.map(([f])=>`M${at(x,cy,r,A0+AS*f)}L${at(x,cy,r-5,A0+AS*f)}`).join('')}"/>${tk.map(([f,t])=>t?`<text x="${at(x,cy,r-13,A0+AS*f).split(' ')[0]}" y="${+at(x,cy,r-13,A0+AS*f).split(' ')[1]+4}" text-anchor="middle" font-size="11">${t}</text>`:'').join('')}<path class="ndl" data-n="${id}" d="M${x+r*.3} ${cy}H${x+r+5}" data-x="${x}" data-y="${cy}"/><text class="d" data-v="${id}" x="${x}" y="${cy+37}" text-anchor="middle" font-size="20"></text>`).join('');
+const mid=(y,a,b)=>`<text x="154" y="${y}" text-anchor="middle">${a}</text><text class="cy" x="154" y="${y+16}" text-anchor="middle" font-size="12">${b}</text>`,num=(id,y,a,b)=>AX.map(x=>`<text class="d" data-v="${id}" x="${x+24}" y="${y}" text-anchor="end" font-size="14"></text>`).join('')+`<text x="151" y="${y}" text-anchor="end">${a}</text><text class="cy" x="157" y="${y}" font-size="12">${b}</text>`;
+const CP=[['ELAC',[['1','elac1'],['2','elac2']],0,38],['SEC',[['1','sec1'],['2','sec2'],['3','sec3']],102,132],['HYD',[['G','hg'],['B','hb'],['Y','hy']],207,240]];
+$('eng').innerHTML=`<svg viewBox="0 0 308 318" role="img" aria-label="Motores: N1, EGT, N2 y combustible. Computadoras de vuelo e hidráulica disponibles">${dial('n1',58,50,100/110,[[0],[50/110,'5'],[100/110,'10']])}${mid(54,'N1','%')}${dial('egt',164,50,.8,[[0],[.5],[1]])}${mid(160,'EGT','°C')}${num('n2',230,'N2','%')}${num('ff',250,'FF','kg/h')}<text x="1" y="280">FLAPS</text><text id="ef" x="50" y="280"></text><text x="240" y="280" text-anchor="end">L/G</text><text id="eg" x="248" y="280"></text>`+CP.map(([l,a,x,bx])=>`<text x="${x+1}" y="310">${l}</text>`+a.map(([t,k],i)=>`<g data-k="${k}"><rect class="bx" x="${bx+.5+i*23}" y="295.5" width="20" height="19"/><text x="${bx+10.5+i*23}" y="310" text-anchor="middle"></text></g>`.replace('></text>',`>${t}</text>`)).join('')).join('')+'</svg>';
+const EV=[...$('eng').querySelectorAll('[data-v]')],EN=[...$('eng').querySelectorAll('[data-n]')],EK=[...$('eng').querySelectorAll('[data-k]')];
+function eng(o,n){const hot={n1:o.n1>100,egt:o.egt>800},tx={n1:o.n1.toFixed(1),egt:o.egt.toFixed(0),n2:o.n2.toFixed(1),ff:o.ff.toFixed(0)},fr={n1:o.n1/110,egt:o.egt/1000};
+ EV.forEach(e=>{e.textContent=tx[e.dataset.v];e.setAttribute('class','d '+(hot[e.dataset.v]?'re':'gr'))});EN.forEach(e=>{const k=e.dataset.n;e.setAttribute('transform',`rotate(${(A0+AS*cl(fr[k],0,1)).toFixed(1)} ${e.dataset.x} ${e.dataset.y})`);e.setAttribute('class',hot[k]?'ndl re':'ndl')});
+ EK.forEach(e=>{const c=o[e.dataset.k]>.5?'gr':'am';e.firstChild.setAttribute('class','bx '+(c==='am'?c:''));e.lastChild.setAttribute('class',c)});
+ $('ef').textContent=['CLEAN','CONF 1','CONF 2','CONF 3','FULL'][n[I.fl]];$('ef').setAttribute('class','gr');$('eg').textContent=['UP','DOWN','TRANSIT'][o.gear];$('eg').setAttribute('class',o.gear===2?'am':'gr');$('s1').textContent=tx.n1;$('s2').textContent=tx.egt}
+/* Aviso con sus pasos a la izquierda; estado y LAND ASAP a la derecha */
+const act=x=>{const m=x.match(/^[*\s]*(.+?)\s*\.{3,}\s*(.+)$/);return m?`<div class="ac cy"><span>${esc(m[1])}</span><u></u><span>${esc(m[2])}</span></div>`:`<div class="ac cy">${esc(x.replace(/^[*\s]+/,''))}</div>`};
+function paint(d=0){const o=S.o,n=S.in;pfd();sky(d);eng(o,n);
+ const by=l=>TX.al.filter(a=>a.lv===l),w=by(2),c=by(1),m=by(0),asap=l=>l.some(a=>a.ax.some(x=>/LAND ASAP/.test(x)));
+ const h='<div>'+[...w,...c].map(a=>`<div class="${a.lv>1?'re':'am'}">${esc(a.t)}</div>`+a.ax.filter(x=>!/LAND ASAP/.test(x)).map(act).join('')).join('')+'</div><div>'+(asap(w)?'<div class="re">LAND ASAP</div>':asap(c)?'<div class="am">LAND ASAP</div>':'')+m.map(a=>`<div class="gr">${esc(a.t)}</div>`).join('')+'</div>';if(h!==lastAl){$('al').innerHTML=h;lastAl=h;const t=w[0]||c[0]||m[0],k=w.length+c.length;$('sa').textContent=t?t.t+(k>1?' +'+(k-1):''):'SIN AVISOS';$('sa').className=w[0]?'re':c[0]?'am':'gr'}
+ $('mw').className='gs '+(o.mw?'w ':'')+(o.mc?'c':'');
+ const th=n[I.thr],z=TZ.findLastIndex(([v])=>th>=v-1e-4);$('tl').textContent=n[I.ath]?'A/THR':TZ[z][1];[...$('tz').children].forEach((e,i)=>e.classList.toggle('on',i===z&&!n[I.ath]));$('gl').textContent=o.gear===2?'Tren: en tránsito':'Tren';GR.forEach((b,i)=>b.setAttribute('aria-pressed',o.gear===i));
+ const x=94+n[I.roll]*79,y=94+n[I.pitch]*79;$('knob').setAttribute('transform',`translate(${x} ${y})`);$('kl').setAttribute('x2',x);$('kl').setAttribute('y2',y);
+ const p=Math.max(stp,ESC[cur].w(o,n,T));if(p!==stp){stp=p;story()}
  $('m1').innerHTML=`Ley <b class="${o.law?'am':'gr'}">${LAWE[o.law]}</b>`;$('m2').textContent=`${Math.round(o.ias)} kt   ${Math.round(o.alt)} ft   ${o.pitch.toFixed(0)}°`;$('m3').textContent=S.f.size+(S.f.size===1?' falla activa':' fallas activas');
  LV.forEach(([i,f])=>{const t=$('lv'+i);if(t)t.textContent=f(o)})}
-const btn=(id,l,pr)=>`<button class="k" type="button" data-i="${id}"${pr!==undefined?` aria-pressed="${pr}"`:''}>${l}</button>`;
-$('fl').innerHTML+=['0','1','2','3','FULL'].map((t,i)=>btn(i,t,false)).join('');$('gr').innerHTML+=btn(0,'Subir')+btn(1,'Bajar');$('en').innerHTML+=btn(21,'Motor 1',true)+btn(22,'Motor 2',true);
+const btn=(id,l,pr)=>`<button class="k" type="button" data-i="${id}"${pr!==undefined?` aria-pressed="${pr}"`:''}>${l}</button>`,TZ=[[0,'IDLE'],[.2,'LOW'],[.4,'CLIMB'],[.7,'MAX'],[.9,'TOGA']];
+$('tz').innerHTML=TZ.map(([v,t])=>`<li style="bottom:${v*100}%">${t}</li>`).join('');
+$('fl').innerHTML+=['0','1','2','3','FULL'].map((t,i)=>btn(i,t,false)).join('');$('gr').innerHTML+=btn(0,'Arriba',false)+btn(1,'Abajo',false);$('en').innerHTML+=btn(21,'1',true)+btn(22,'2',true);const GR=[...document.querySelectorAll('#gr button')];
 const FC=[['spd','tspd','SPD','kt',5,100,350,'ias'],['hdg','thdg','HDG','°',10,0,359,'hdg'],['alt','talt','ALT','ft',500,0,45000,'alt'],['vs','tvs','V/S','fpm',100,-6000,6000,'vs']];
-$('fcu').innerHTML=FC.map(([m,t,l,u],i)=>`<div><button class="k md" type="button" data-m="${i}" aria-pressed="false">${l}</button><button class="k" type="button" data-d="${i}" data-s="-1" aria-label="Bajar ${l}">−</button><b id="q${i}"></b><button class="k" type="button" data-d="${i}" data-s="1" aria-label="Subir ${l}">+</button></div>`).join('')+`<div class="last"><button class="k" id="ath" type="button" aria-pressed="false">A/THR</button><button class="k" id="apo" type="button">AP OFF</button></div>`;
+$('fcu').innerHTML=FC.map(([m,t,l,u],i)=>`<div><button class="k md" type="button" data-m="${i}" aria-pressed="false">${l}</button><button class="k pm" type="button" data-d="${i}" data-s="-1" aria-label="Bajar ${l}">−</button><div class="q"><b id="q${i}" style="font-weight:400"></b><span>${u}</span></div><button class="k pm" type="button" data-d="${i}" data-s="1" aria-label="Subir ${l}">+</button></div>`).join('')+`<div class="last"><button class="k" id="ath" type="button" aria-pressed="false">A/THR</button><button class="k" id="apo" type="button">AP OFF</button></div>`;
+const tab=t=>{$('cab').dataset.tab=t;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));$('strip').setAttribute('aria-expanded',t==='ecam')};let ptab='vuelo';document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button');if(b)tab(ptab=b.dataset.t)};$('strip').onclick=()=>tab($('cab').dataset.tab==='ecam'?ptab:'ecam');tab(ptab);
 const CL=[['turb','Turbulencia',0,1,.01,''],['shear','Cizalladura',0,1,.01,'']];
-$('cli').innerHTML=CL.map(([k,l,a,b,s])=>`<label class="sld"><span>${l}</span><input type="range" id="c-${k}" min="${a}" max="${b}" step="${s}"><output id="o-${k}"></output></label>`).join('');
-function sync(){const n=S.in;$('thr').value=n[I.thr];document.querySelectorAll('#fl button').forEach((b,i)=>b.setAttribute('aria-pressed',n[I.fl]===i));document.querySelectorAll('#en button').forEach(b=>b.setAttribute('aria-pressed',n[+b.dataset.i]>.5));
+$('cli').innerHTML=CL.map(([k,l,a,b,s])=>`<label class="sld"><span>${l}</span><output id="o-${k}"></output><input type="range" id="c-${k}" min="${a}" max="${b}" step="${s}"></label>`).join('');
+function sync(){const n=S.in;$('thr').value=n[I.thr];document.querySelectorAll('#fl button').forEach((b,i)=>b.setAttribute('aria-pressed',n[I.fl]===i));document.querySelectorAll('#en button').forEach(b=>{const on=n[+b.dataset.i]>.5;b.setAttribute('aria-pressed',on);b.innerHTML=b.dataset.i-20+(on?'':' OFF');b.setAttribute('aria-label','Motor '+(b.dataset.i-20))});
  FC.forEach(([m,t,l,u],i)=>{document.querySelector(`[data-m="${i}"]`).setAttribute('aria-pressed',n[I[m]]>.5);$('q'+i).textContent=n[I[m]]>.5?String(Math.round(n[I[t]])).padStart(m==='hdg'?3:1,'0'):'---'});$('ath').setAttribute('aria-pressed',n[I.ath]>.5);CL.forEach(([k,,,,s,u])=>{$('c-'+k).value=n[I[k]];$('o-'+k).textContent=(s<1?n[I[k]].toFixed(2):Math.round(n[I[k]]))+u});
  $('pau').setAttribute('aria-pressed',pau);$('pau').textContent=pau?'Seguir':'Pausa';$('x4').setAttribute('aria-pressed',x4);document.querySelectorAll('#fs button').forEach(b=>b.setAttribute('aria-pressed',S.f.has(b.dataset.f)))}
 const still=()=>{if(pau){S.x.step(1e-4);S.read();TX=S.text();sync();paint()}};
@@ -264,7 +334,7 @@ const off=()=>{const n=S.in;[I.spd,I.hdg,I.alt,I.vs,I.ath].forEach(i=>n[i]=0)};
 $('cli').oninput=e=>{S.in[I[e.target.id.slice(2)]]=+e.target.value;sync();still()};$('thr').oninput=e=>{S.in[I.ath]=0;S.in[I.thr]=+e.target.value;sync();still()};
 $('clr').onclick=()=>{S.x.clr();still()};$('rcl').onclick=()=>{S.x.rcl();still()};$('pau').onclick=()=>{pau=!pau;sync()};$('x4').onclick=()=>{x4=!x4;sync()};$('rei').onclick=()=>{pau=false;load(cur)};
 const pad=$('pad'),mv=e=>{const r=pad.getBoundingClientRect();S.in[I.roll]=cl(((e.clientX-r.left)/r.width-.5)/.42,-1,1);S.in[I.pitch]=cl(((e.clientY-r.top)/r.height-.5)/.42,-1,1);if(pau)paint()},rel=()=>{S.in[I.pitch]=S.in[I.roll]=0;if(pau)paint()};
-pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);mv(e)};pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))mv(e)};pad.onpointerup=pad.onpointercancel=rel;
+pad.onpointerdown=e=>{pau&&T===0&&(pau=false,sync());pad.setPointerCapture(e.pointerId);mv(e)};pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))mv(e)};pad.onpointerup=pad.onpointercancel=rel;
 const AR={ArrowDown:[0,.6],ArrowUp:[0,-.6],ArrowLeft:[1,-.6],ArrowRight:[1,.6]};pad.onkeydown=e=>{const a=AR[e.key];if(a){e.preventDefault();S.in[a[0]]=a[1];if(pau)paint()}};pad.onkeyup=e=>{const a=AR[e.key];if(a){S.in[a[0]]=0;if(pau)paint()}};
 
 /* fallas */
@@ -325,10 +395,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)
 document.addEventListener('keydown',e=>{if($('vw').hidden){if(e.key==='Escape'&&parent!==window)parent.postMessage({type:'syssim:close'},location.origin);return}if(e.key==='Escape')shut();if(e.key==='Tab'){const a=[$('vx'),$('vs'),$('vc')].filter(x=>!x.hidden),i=a.indexOf(document.activeElement);e.preventDefault();a[(i+(e.shiftKey?-1:1)+a.length)%a.length].focus()}});
 
 /* arranque */
-let lt=0,modes='';function loop(t){const d=Math.min(.05,(t-lt)/1000||0);lt=t;if(!pau&&vis){for(let i=0,n=x4?4:1;i<n;i++){T+=d;if(S.tick)S.tick(T);if(d>0)S.x.step(d)}S.read();TX=S.text();const m=[I.spd,I.hdg,I.alt,I.vs,I.ath].map(i=>S.in[i]).join();if(m!==modes){modes=m;sync()}if(S.o.alt<=0&&cur===5){pau=true;sync()}paint()}requestAnimationFrame(loop)}
+let lt=0,modes='';function loop(t){const d=Math.min(.05,(t-lt)/1000||0);lt=t;if(!pau&&vis){for(let i=0,n=x4?4:1;i<n;i++){T+=d;if(S.tick)S.tick(T);if(d>0)S.x.step(d)}S.read();TX=S.text();const m=[I.spd,I.hdg,I.alt,I.vs,I.ath].map(i=>S.in[i]).join();if(m!==modes){modes=m;sync()}if(d>0&&!S.tick){const a=(S.o.ias-(li??S.o.ias))/(x4?4*d:d);li=S.o.ias;trend+=(a*10-trend)*Math.min(1,d*2)}if(S.o.alt<=0&&cur===5){pau=true;sync()}if(cv.getBoundingClientRect().bottom>-200)paint(x4?4*d:d);else paint(0)}requestAnimationFrame(loop)}
 let cp=null;const code=()=>cp||(cp=fetch('code.json').then(r=>r.json()).then(j=>{CODE=j;node()}).catch(()=>{cp=null;$('fpr').textContent='No se pudo cargar el código. Está completo en GitHub.'}));
 const io=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting)){io.disconnect();code()}},{rootMargin:'600px'});io.observe($('flu'));io.observe($('arc'));
-fetch('sim.wasm').then(r=>{if(!r.ok)throw new Error('sim.wasm '+r.status);return r.arrayBuffer()}).then(b=>WebAssembly.compile(b)).then(m=>{MOD=m;calc();calcQF();cmp();const ro=new ResizeObserver(cmp);ro.observe($('cmp'));ro.observe($('qfc'));load(1);node();document.fonts&&document.fonts.ready.then(paint);document.addEventListener('visibilitychange',()=>vis=!document.hidden);requestAnimationFrame(loop)}).catch(e=>{$('hist').innerHTML='<h2>El simulador no pudo arrancar</h2><p>Este navegador no permitió WebAssembly. El resto de la página y el código se pueden leer.</p>';console.error(e)});
+fetch('sim.wasm').then(r=>{if(!r.ok)throw new Error('sim.wasm '+r.status);return r.arrayBuffer()}).then(b=>WebAssembly.compile(b)).then(m=>{MOD=m;calc();calcQF();cmp();const ro=new ResizeObserver(cmp);ro.observe($('cmp'));ro.observe($('qfc'));load(1);node();document.fonts&&document.fonts.ready.then(()=>paint());document.addEventListener('visibilitychange',()=>vis=!document.hidden);requestAnimationFrame(loop)}).catch(e=>{$('ht').textContent='El simulador no pudo arrancar';$('hp').textContent='Este navegador no permitió WebAssembly. El resto de la página y el código se pueden leer.';console.error(e)});
 }
 </script>
 </body>
