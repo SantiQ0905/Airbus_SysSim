@@ -51,6 +51,14 @@ jobs:
           libxi-dev \
           libxext-dev \
           libgl1-mesa-dev \
+          libegl1-mesa-dev \
+          libwayland-dev \
+          libxkbcommon-dev \
+          libibus-1.0-dev \
+          autoconf \
+          autoconf-archive \
+          automake \
+          libtool \
           pkg-config
 
     - name: Install system dependencies (macOS)
