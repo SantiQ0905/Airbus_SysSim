@@ -23,7 +23,7 @@ jobs:
           - os: windows-latest
             triplet: x64-windows
           - os: macos-latest
-            triplet: x64-osx
+            triplet: arm64-osx
 
     steps:
     - name: Checkout repository
@@ -34,7 +34,7 @@ jobs:
     - name: Set up vcpkg
       uses: lukka/run-vcpkg@v11
       with:
-        vcpkgGitCommitId: 'a42af01b72c28a8e1d7b48107b33e4f286a55ef6'
+        vcpkgGitCommitId: '9eec002df1cd109f8f104cd966a763daf9751489' # 2026.10.16
 
     - name: Install system dependencies (Linux)
       if: runner.os == 'Linux'
