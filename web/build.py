@@ -48,7 +48,8 @@ def line_of(match):
     return str(hits[0])
 
 
-html = (WEB / "src/index.html").read_text(encoding="utf-8").replace("{{VERSION}}", VERSION)
+html = (WEB / "src/index.html").read_text(encoding="utf-8")
+html = html.replace("{{I18N}}", (WEB / "src/i18n.js").read_text(encoding="utf-8")).replace("{{VERSION}}", VERSION)
 html = re.sub(r"\{\{([\w.]+): (.+?)\}\}", line_of, html)
 (DIST / "index.html").write_text(html, encoding="utf-8", newline="\n")
 shutil.copytree(WEB / "fonts", DIST / "fonts")
